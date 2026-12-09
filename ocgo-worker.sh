@@ -366,7 +366,8 @@ printf '%s\n' "$task" > "$run_dir/task.txt"
 accept_file="$STATE/accept/$slug/$run_id.sh"
 checks="$(extract_checks "$task")"
 if [ -n "$checks" ]; then mkdir -p "$(dirname "$accept_file")"; printf '%s\n' "$checks" > "$accept_file"; chmod 444 "$accept_file"; fi
-session_id="$(uuidgen | tr 'A-Z' 'a-z')"
+session_id="$( { uuidgen 2>/dev/null || cat /proc/sys/kernel/random/uuid 2>/dev/null || python3 -c 'import uuid;print(uuid.uuid4())' 2>/dev/null; } | tr 'A-Z' 'a-z')"
+[ -n "$session_id" ] || die "Không tạo được session id (cần uuidgen, /proc/sys/kernel/random/uuid hoặc python3)."
 {
   printf 'name=%q\nsession_id=%q\nmodel=%q\nmode=%q\nmeta_cwd=%q\nproject=%q\nrepo=%q\nworktree_path=%q\nbranch=%q\n' \
     "$name" "$session_id" "$model" "$mode" "$cwd" "$PROJECT" "$repo" "$wt" "$branch"
