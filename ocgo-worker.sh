@@ -198,6 +198,10 @@ export_env() {
   # The OpenCode endpoint rejects requests without a session id (400 MissingSessionID, shown by Claude Code as "Authentication error").
   export ANTHROPIC_CUSTOM_HEADERS="x-opencode-session: $session_id"
   unset ANTHROPIC_API_KEY CLAUDE_CODE_OAUTH_TOKEN CLAUDE_CODE_USE_BEDROCK CLAUDE_CODE_USE_VERTEX
+  # Claude Code cloud sessions (CCR) inject their own OAuth token, which would replace ANTHROPIC_AUTH_TOKEN
+  # and make OpenCode answer 401 "Invalid credential". Drop the host-managed auth switches for the worker only.
+  unset CLAUDE_CODE_REMOTE CLAUDE_CODE_USE_CCR_V2 CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST \
+        CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR CLAUDE_CODE_SESSION_ACCESS_TOKEN CLAUDE_CODE_WEBSOCKET_AUTH_FILE_DESCRIPTOR
   export ANTHROPIC_SMALL_FAST_MODEL="$model"
   export ANTHROPIC_DEFAULT_SONNET_MODEL="$model" ANTHROPIC_DEFAULT_HAIKU_MODEL="$model" ANTHROPIC_DEFAULT_OPUS_MODEL="$model"
   export CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
