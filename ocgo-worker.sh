@@ -41,7 +41,7 @@ CALLER_PWD="$PWD"
 # Runs on its own: reading files, common read-only commands, plain git, read-only gh / running CI.
 BASE_ALLOWED="Read,Grep,Glob,Bash(ls:*),Bash(cat:*),Bash(head:*),Bash(tail:*),Bash(grep:*),Bash(wc:*),Bash(date:*),Bash(mkdir:*),Bash(cp:*),Bash(shasum:*),Bash(sha256sum:*),Bash(git:*),Bash(gh run:*),Bash(gh workflow run:*),Bash(gh pr view:*),Bash(gh issue view:*),Bash(echo:*),Bash(cd:*),Bash(pwd),Bash(sort:*),Bash(uniq:*),Bash(tr:*),Bash(cut:*),Bash(diff:*),Bash(stat:*),Bash(file:*),Bash(strings:*),Bash(sleep:*),Bash(basename:*),Bash(dirname:*),Bash(realpath:*),Bash(ocgo-verify),Bash(ocgo-verify:*),Bash(ocgo-check:*),Bash(gh pr create:*),Bash(gh pr list:*),Bash(gh pr checks:*),Bash(gh issue list:*)"
 # Blocked outright (matched on the command line; an extra layer of protection, not a replacement for reading the brief).
-BASE_DENIED="Bash(git*push*main*),Bash(git*push*master*),Bash(git*push*--force*),Bash(git*push* -f*),Bash(git*push*--delete*),Bash(git*push*--tags*),Bash(git*push*+*),Bash(git tag*),Bash(git -C * tag*),Bash(git merge*),Bash(git -C * merge*),Bash(git*reset --hard*),Bash(git*clean*),Bash(git remote*),Bash(git -C * remote*),Bash(git config*),Bash(git -C * config*),Bash(git worktree remove*),Bash(gh pr merge*),Bash(gh release*),Bash(gh repo*),Bash(gh api*),Bash(gh auth*),Bash(rm -r*),Bash(sudo*),Edit(.ocgo/**),Write(.ocgo/**)"
+BASE_DENIED="Bash(git*push*main*),Bash(git*push*master*),Bash(git*push*--force*),Bash(git*push* -f*),Bash(git*push*--delete*),Bash(git*push*--tags*),Bash(git*push*+*),Bash(git tag*),Bash(git -C * tag*),Bash(git merge*),Bash(git -C * merge*),Bash(git*reset --hard*),Bash(git*clean*),Bash(git remote*),Bash(git -C * remote*),Bash(git config*),Bash(git -C * config*),Bash(git worktree remove*),Bash(gh pr merge*),Bash(gh release*),Bash(gh repo*),Bash(gh api*),Bash(gh auth*),Bash(rm -r*),Bash(sudo*),Edit(.ocgo/**)"
 
 die() { echo "ocgo-worker: $*" >&2; exit 1; }
 clean_name() { printf '%s' "$1" | tr -c 'A-Za-z0-9._-' '-'; }
@@ -195,6 +195,8 @@ export_env() {
   export CLAUDE_CONFIG_DIR="$OCGO_HOME/claude-home"
   export ANTHROPIC_BASE_URL="$BASE_URL"
   export ANTHROPIC_AUTH_TOKEN="$key"
+  # The OpenCode endpoint rejects requests without a session id (400 MissingSessionID, shown by Claude Code as "Authentication error").
+  export ANTHROPIC_CUSTOM_HEADERS="x-opencode-session: $session_id"
   unset ANTHROPIC_API_KEY CLAUDE_CODE_OAUTH_TOKEN CLAUDE_CODE_USE_BEDROCK CLAUDE_CODE_USE_VERTEX
   export ANTHROPIC_SMALL_FAST_MODEL="$model"
   export ANTHROPIC_DEFAULT_SONNET_MODEL="$model" ANTHROPIC_DEFAULT_HAIKU_MODEL="$model" ANTHROPIC_DEFAULT_OPUS_MODEL="$model"
