@@ -1,6 +1,6 @@
-// Chụp mọi trạng thái × kích thước màn hình, kiểm tự động, ghép contact sheet.
-// Gọi từ verify-ui.sh. Đọc env: BASE_URL, STATES, VIEWPORTS, FAIL_ON, EVIDENCE_DIR.
-// Playwright được nạp từ node_modules của project (cwd), không phải từ thư mục chứa file này.
+// Screenshot every state × viewport size, run automatic checks, build a contact sheet.
+// Called from verify-ui.sh. Reads env: BASE_URL, STATES, VIEWPORTS, FAIL_ON, EVIDENCE_DIR.
+// Playwright is loaded from the project's node_modules (cwd), not from the directory of this file.
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -9,9 +9,9 @@ import { pathToFileURL } from 'node:url';
 const req = createRequire(path.join(process.cwd(), 'noop.js'));
 let pw;
 for (const name of ['playwright', '@playwright/test']) {
-  try { pw = req(name); break; } catch { /* thử tên khác */ }
+  try { pw = req(name); break; } catch { /* try the next name */ }
 }
-if (!pw) { console.log('FAIL project chưa có Playwright (npm i -D playwright)'); process.exit(1); }
+if (!pw) { console.log('FAIL project has no Playwright (npm i -D playwright)'); process.exit(1); }
 
 const base = (process.env.BASE_URL || '').replace(/\/$/, '');
 const out = process.env.EVIDENCE_DIR || 'evidence';
@@ -41,7 +41,7 @@ for (const vp of viewports) {
     page.on('pageerror', (e) => errors.push(e.message));
     const resp = await page.goto(base + p, { waitUntil: 'networkidle', timeout: 20000 }).catch((e) => ({ err: e.message }));
     if (!resp || resp.err || (resp.ok && !resp.ok())) {
-      report('load', `${tag} không tải được ${p}: ${resp?.err || resp?.status?.() || 'không có phản hồi'}`);
+      report('load', `${tag} could not load ${p}: ${resp?.err || resp?.status?.() || 'no response'}`);
       await ctx.close();
       continue;
     }
@@ -77,21 +77,21 @@ for (const vp of viewports) {
     }, touch);
 
     let ok = true;
-    if (errors.length) { ok = false; report('console', `${tag} ${errors.length} lỗi console, đầu tiên: ${errors[0].slice(0, 120)}`); }
-    if (m.hscroll) { ok = false; report('hscroll', `${tag} trang cuộn ngang (nội dung rộng hơn màn hình)`); }
-    if (m.clipped.length) { ok = false; report('clip', `${tag} ${m.clipped.length} chỗ chữ bị cắt: ${m.clipped.slice(0, 3).join('; ')}`); }
-    if (m.small.length) { ok = false; report('tap', `${tag} ${m.small.length} vùng chạm < 44px: ${m.small.slice(0, 3).join('; ')}`); }
+    if (errors.length) { ok = false; report('console', `${tag} ${errors.length} console error(s), first: ${errors[0].slice(0, 120)}`); }
+    if (m.hscroll) { ok = false; report('hscroll', `${tag} page scrolls horizontally (content wider than the viewport)`); }
+    if (m.clipped.length) { ok = false; report('clip', `${tag} ${m.clipped.length} clipped text spot(s): ${m.clipped.slice(0, 3).join('; ')}`); }
+    if (m.small.length) { ok = false; report('tap', `${tag} ${m.small.length} tap target(s) < 44px: ${m.small.slice(0, 3).join('; ')}`); }
     if (ok) console.log(`PASS ${tag}`);
     await ctx.close();
   }
 }
 
-// Contact sheet: mỗi hàng một trạng thái, mỗi cột một kích thước màn hình, ảnh thu nhỏ.
+// Contact sheet: one row per state, one column per viewport size, scaled-down images.
 if (shots.length) {
   const rows = states.map(([st]) => {
     const cells = viewports.map((vp) => {
       const s = shots.find((x) => x.st === st && x.vp === vp.n);
-      return `<td>${s ? `<img src="${pathToFileURL(path.resolve(s.file)).href}">` : '<i>không có</i>'}</td>`;
+      return `<td>${s ? `<img src="${pathToFileURL(path.resolve(s.file)).href}">` : '<i>none</i>'}</td>`;
     }).join('');
     return `<tr><th>${st}</th>${cells}</tr>`;
   }).join('');
@@ -109,7 +109,7 @@ if (shots.length) {
   await page.waitForLoadState('load');
   await page.screenshot({ path: path.join(out, 'contact.png'), fullPage: true });
   await ctx.close();
-  console.log(`INFO ${shots.length} ảnh, contact sheet: ${path.join(out, 'contact.png')}`);
+  console.log(`INFO ${shots.length} images, contact sheet: ${path.join(out, 'contact.png')}`);
 }
 await browser.close();
 process.exit(fail ? 1 : 0);

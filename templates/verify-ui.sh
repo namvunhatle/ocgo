@@ -1,24 +1,24 @@
 #!/usr/bin/env bash
-# Mẫu verify cho project UI. Copy thành <project>/.ocgo/verify.sh rồi sửa phần CẤU HÌNH.
-# Cần Playwright trong project: npm i -D playwright
-# Làm: chạy các lệnh kiểm, bật dev server, chụp mọi trạng thái × kích thước màn hình vào EVIDENCE_DIR,
-# kiểm tự động (lỗi console, trang không tải, cuộn ngang, chữ bị cắt, vùng chạm < 44px trên màn hình cảm ứng),
-# ghép ảnh thành EVIDENCE_DIR/contact.png để master xem một ảnh thay vì nhiều ảnh.
+# Verify template for UI projects. Copy to <project>/.ocgo/verify.sh and edit the CONFIG section.
+# Needs Playwright in the project: npm i -D playwright
+# It: runs the check commands, starts the dev server, screenshots every state × viewport size into EVIDENCE_DIR,
+# runs automatic checks (console errors, page fails to load, horizontal scroll, clipped text, tap targets < 44px on touch screens),
+# and merges the images into EVIDENCE_DIR/contact.png so the master looks at one image instead of many.
 set -uo pipefail
 
-# --- CẤU HÌNH ---
-# Port trống chọn ngẫu nhiên mỗi lần chạy, để nhiều worker verify song song không đụng nhau.
+# --- CONFIG ---
+# A free port is picked at random each run, so several workers can verify in parallel without clashing.
 PORT="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')"
-CHECKS=(                                   # lệnh kiểm không cần trình duyệt; để trống nếu không có
+CHECKS=(                                   # checks that need no browser; leave empty if none
   "npx tsc --noEmit"
   "npm run -s lint"
 )
-DEV_CMD="npm run dev -- --port $PORT"      # để trống nếu server đã chạy sẵn ở BASE_URL
+DEV_CMD="npm run dev -- --port $PORT"      # leave empty if the server already runs at BASE_URL
 export BASE_URL="http://localhost:$PORT"
-export STATES="home=/ empty=/?demo=empty long=/?demo=long"   # tên=đường dẫn, cách nhau bằng dấu cách
-export VIEWPORTS="mobile=390x844 desktop=1440x900"           # tên=rộngxcao
-export FAIL_ON="console,load,hscroll"      # lỗi nào tính là FAIL; còn lại (clip,tap) chỉ là WARN
-# --- HẾT CẤU HÌNH ---
+export STATES="home=/ empty=/?demo=empty long=/?demo=long"   # name=path, separated by spaces
+export VIEWPORTS="mobile=390x844 desktop=1440x900"           # name=WIDTHxHEIGHT
+export FAIL_ON="console,load,hscroll"      # which problems count as FAIL; the rest (clip,tap) are only WARN
+# --- END CONFIG ---
 
 fail=0; i=0
 for c in ${CHECKS[@]+"${CHECKS[@]}"}; do
@@ -35,7 +35,7 @@ if [ -n "$DEV_CMD" ]; then
   set +m
   trap '[ -n "$pgid" ] && kill -- -"$pgid" 2>/dev/null' EXIT
   for _ in $(seq 1 60); do curl -fsS -o /dev/null "$BASE_URL" 2>/dev/null && break; sleep 1; done
-  curl -fsS -o /dev/null "$BASE_URL" 2>/dev/null || { echo "FAIL dev server không lên ở $BASE_URL sau 60s (log: $VERIFY_OUT/dev.log)"; exit 1; }
+  curl -fsS -o /dev/null "$BASE_URL" 2>/dev/null || { echo "FAIL dev server did not come up at $BASE_URL after 60s (log: $VERIFY_OUT/dev.log)"; exit 1; }
 fi
 
 node "$OCGO_HOME/templates/ui-shots.mjs" || fail=1

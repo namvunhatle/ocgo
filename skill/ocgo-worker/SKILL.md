@@ -1,131 +1,131 @@
 ---
 name: ocgo-worker
-description: Giao việc cho worker OCGO (DeepSeek qua OpenCode Go) và review kết quả, ở bất kỳ project nào. Dùng khi người dùng bảo "giao cho worker", "để worker làm", "chạy ocgo-worker", khi master cần một tác vụ code/test/commit được làm bởi worker, hoặc khi review/giao lại việc worker đã làm.
+description: Hand work to the OCGO worker (DeepSeek via OpenCode Go) and review the result, in any project. Use when the user says "giao cho worker", "để worker làm", "chạy ocgo-worker", "hand this to the worker", when the master needs a code/test/commit task done by the worker, or when reviewing or re-assigning work the worker already did.
 ---
 
-# Worker OCGO: giao việc, verify, review
+# OCGO worker: hand off, verify, review
 
-Opus (master) chỉ dùng đầu óc: chốt "đạt" là gì, viết brief, chấm chất lượng. Worker (DeepSeek, rẻ) làm, tự verify, nộp bằng chứng. Master không làm thay phần đã giao và **không đọc log dài hay cả file code**.
+Opus (the master) only uses its head: decides what "done" means, writes the brief, grades quality. The worker (DeepSeek, cheap) does the work, verifies itself and submits evidence. The master does not redo delegated work and **does not read long logs or whole code files**.
 
-## Giao hay tự làm (đánh giá trước khi viết brief)
+## Delegate or do it yourself (decide before writing a brief)
 
-Giao worker không tự rẻ hơn: Opus vẫn trả cho phần đọc, viết brief, review và điều phối. Trả lời 3 câu, câu nào "không" thì **tự làm**:
+Delegating is not cheaper by itself: Opus still pays for reading, writing the brief, reviewing and coordinating. Answer 3 questions; if any answer is "no", **do it yourself**:
 
-1. **Brief ngắn hơn hẳn code?** Code dự kiến ≥ ~3 lần brief thì giao. Brief phải dán gần hết lời giải (YAML, chữ ký hàm, markup đầy đủ), hoặc việc chỉ dưới ~200 dòng, thì tự làm.
-2. **Worker tự kiểm được là xong?** Có test, lệnh hoặc grep đo được thì giao. "Đúng" phụ thuộc gu hoặc mắt (motion, spacing, cảm giác UI) thì tự làm, hoặc chỉ giao phần khung.
-3. **Độc lập với ngữ cảnh session?** Chỉ cần vài file chỉ rõ đường dẫn thì giao. Cần quyết định vừa chốt, nhánh vừa ghép, PR đang mở, hay lỗi vừa thấy trong session thì tự làm.
+1. **Is the brief much shorter than the code?** If the expected code is ≥ ~3x the brief, delegate. If the brief would have to paste most of the solution (YAML, function signatures, full markup), or the job is under ~200 lines, do it yourself.
+2. **Can the worker check that it is done?** If there is a test, command or grep that measures it, delegate. If "correct" depends on taste or eyes (motion, spacing, UI feel), do it yourself, or delegate only the skeleton.
+3. **Is it independent of the session context?** If a few files with clear paths are enough, delegate. If it needs a decision just made, a branch just merged, an open PR or a bug just seen in this session, do it yourself.
 
-Thêm: nhiều phần độc lập thì giao song song để lợi thời gian. Mỗi worker `--watch` tốn sự chú ý của người dùng (trust, duyệt lệnh), nên khi họ bận hoặc vắng, việc nhỏ tự làm. Báo ngắn cho người dùng kết luận "giao" hay "tự làm" kèm lý do trước khi bắt đầu.
+Also: several independent parts can be delegated in parallel to save time. Each `--watch` worker costs the user attention (trust, approving commands), so when they are busy or away, do small jobs yourself. Tell the user briefly whether you chose "delegate" or "do it myself", and why, before starting.
 
-## 0. Chuẩn bị (một lần mỗi project)
+## 0. Setup (once per project)
 
-- Có `.ocgo/` thì đọc `config.sh`, `rules.md`. Có `CLAUDE.md` thì đọc phần master/worker (luật dự án thắng luật ở đây).
-- Không có `.ocgo/verify.sh` thì `ocgo-verify` dùng mẫu tự nhận diện (`templates/verify-auto.sh`): `git diff --check`, cú pháp shell trong diff, script test/lint/typecheck của Node, ruff/mypy/pytest, cargo test/clippy, go vet/test, swift test. Không tự build Xcode/Gradle.
-- Cần hơn thế thì đề xuất tạo `.ocgo/verify.sh` (hỏi người dùng trước): `verify-basic.sh` (danh sách lệnh) hoặc `verify-ui.sh` (dev server + Playwright chụp mọi trạng thái × kích thước màn hình, kiểm console / cuộn ngang / chữ cắt / vùng chạm, ghép `contact.png`; cần `npm i -D playwright`).
-- Verify là hợp đồng chung: worker và master chạy cùng một lệnh. Worker không sửa được `.ocgo/` hay mục Kiểm tra.
+- If `.ocgo/` exists, read `config.sh` and `rules.md`. If there is a `CLAUDE.md`, read its master/worker section (project rules beat the rules here).
+- Without `.ocgo/verify.sh`, `ocgo-verify` uses the auto-detecting template (`templates/verify-auto.sh`): `git diff --check`, shell syntax in the diff, Node test/lint/typecheck scripts, ruff/mypy/pytest, cargo test/clippy, go vet/test, swift test. It never builds Xcode/Gradle on its own.
+- If more is needed, propose creating `.ocgo/verify.sh` (ask the user first): `verify-basic.sh` (a list of commands) or `verify-ui.sh` (dev server + Playwright screenshots of every state × viewport, checks console / horizontal scroll / clipped text / tap targets, builds `contact.png`; needs `npm i -D playwright`).
+- Verify is the shared contract: the worker and the master run the same command. The worker cannot edit `.ocgo/` or the Checks section.
 
-## 1. Brief (file, rồi `--task-file`)
+## 1. Brief (a file, then `--task-file`)
 
-**Worker là DeepSeek 4.1 flash, cỡ Haiku/Sonnet: làm tốt khi được chỉ đường, dễ lan man hoặc làm quá tay khi phải tự đoán.** Opus quyết hết phần thiết kế, worker chỉ thực thi. Brief cho flash phải:
+**The worker is DeepSeek 4.1 flash, Haiku/Sonnet class: good when shown the way, prone to rambling or overdoing it when it has to guess.** Opus decides all the design; the worker only executes. A brief for flash must be:
 
-- **Nhỏ:** một việc chạm khoảng 1–3 file. Việc lớn hơn thì chia thành nhiều brief nối tiếp.
-- **Chỉ đúng chỗ:** đường dẫn đầy đủ, tên hàm/component cần sửa; dán chữ ký hàm hoặc đoạn code liên quan để worker không phải đi tìm.
-- **Đã chọn cách làm:** chỗ nào có nhiều cách thì Opus chọn sẵn và nói lý do ngắn; không để worker tự cân nhắc kiến trúc.
-- **Có mẫu để bắt chước:** chỉ một file/hàm tương tự trong repo ("làm giống `src/x.ts`").
-- **Bước đánh số**, mỗi bước có cách tự kiểm nhanh.
-- **Danh sách KHÔNG làm:** không refactor, không đổi tên, không thêm thư viện, không sửa file ngoài danh sách, không "cải thiện" thêm, không đổi format/style file khác.
-- Mục Kiểm tra luôn có `ocgo-check no-diff-outside <các file được phép>` để chặn làm lan.
+- **Small:** one job touches about 1–3 files. Bigger jobs are split into several briefs in sequence.
+- **Pointing at the exact spot:** full paths, names of the functions/components to change; paste the signature or the relevant snippet so the worker does not have to search.
+- **Decided:** wherever there are several ways, Opus picks one and gives a short reason; the worker does not weigh architecture.
+- **With a model to imitate:** point at a similar file/function in the repo ("do it like `src/x.ts`").
+- **Numbered steps**, each with a quick way to self-check.
+- **A NOT-to-do list:** no refactoring, no renaming, no new libraries, no edits outside the listed files, no extra "improvements", no format/style changes to other files.
+- The Checks section always includes `ocgo-check no-diff-outside <allowed files>` to stop scope creep.
 
-Worker không thấy cuộc chat. Phần đáng tiền nhất của Opus là chốt "đạt" trước khi giao.
-
-```
-# <tên việc>
-## Mục tiêu
-## Xong khi        (đo được, bằng lời)
-## Tham chiếu      (UI: ảnh/Figma/component mẫu, đường dẫn đầy đủ; trạng thái cần có: rỗng, đang tải, lỗi, dữ liệu dài...)
-## Bối cảnh        (file cần đọc; quyết định đã chốt; điều KHÔNG được đổi)
-## Giới hạn        (phạm vi file, có push không, có được sửa test không)
-## Kiểm tra        (code block, mỗi dòng một lệnh; exit 0 = đạt. ocgo-verify tự chạy, worker không sửa được)
-```
-
-Mục `## Kiểm tra` biến "Xong khi" thành lệnh chạy được, cho mọi loại việc:
+The worker cannot see the chat. Opus's most valuable contribution is deciding "done" before delegating.
 
 ```
-npm test -- src/cart.test.ts                    # code: test đúng phần vừa sửa
-grep -q 'export function parseSha' src/rules.ts # code: API đã có
-ocgo-check ci-green android.yml                 # GitHub: CI xanh trên đúng commit HEAD
-ocgo-check pushed                               # nhánh đã push, trùng HEAD
-ocgo-check pr main                              # PR mở vào main, head trùng HEAD
-ocgo-check commits-conventional                 # commit đúng quy ước
-ocgo-check no-diff-outside 'android/**' 'docs/**'  # không sửa ngoài phạm vi
+# <task name>
+## Goal
+## Done when        (measurable, in words)
+## References       (UI: image/Figma/example component, full paths; states needed: empty, loading, error, long data...)
+## Context          (files to read; decisions already made; what must NOT change)
+## Limits           (file scope, whether to push, whether tests may be edited)
+## Checks           (code block, one command per line; exit 0 = pass. ocgo-verify runs it itself, the worker cannot edit it)
+```
+
+The `## Checks` section turns "Done when" into runnable commands, for any kind of work:
+
+```
+npm test -- src/cart.test.ts                    # code: the test for exactly what changed
+grep -q 'export function parseSha' src/rules.ts # code: the API exists
+ocgo-check ci-green android.yml                 # GitHub: CI is green on exactly the HEAD commit
+ocgo-check pushed                               # branch pushed, matches HEAD
+ocgo-check pr main                              # PR open into main, head matches HEAD
+ocgo-check commits-conventional                 # commits follow the convention
+ocgo-check no-diff-outside 'android/**' 'docs/**'  # nothing edited outside the scope
 test "$(gh issue view 12 --json state -q .state)" = CLOSED   # issue
 ```
 
-Viết ít lệnh nhưng trúng: mỗi lệnh kiểm một điều mà nếu sai thì việc coi như hỏng. Nhận xét khi `--resume` cũng có thể có mục `## Kiểm tra`: lệnh mới được cộng thêm.
+Write few commands, but on target: each command checks one thing that, if wrong, means the job is broken. Feedback for `--resume` may also have a `## Checks` section: its commands are added on top. (The old Vietnamese headings `## Kiểm tra`, `## Trạng thái`, `## Bằng chứng` are still understood.)
 
-Thiếu trạng thái nào trong `STATES` của verify-ui thì ghi vào brief để worker thêm route/demo cho trạng thái đó (worker không sửa được `.ocgo/`; cần đổi `STATES` thì master hỏi người dùng rồi tự sửa).
+If a state is missing from `STATES` in verify-ui, write it in the brief so the worker adds a route/demo for it (the worker cannot edit `.ocgo/`; if `STATES` needs changing, the master asks the user and edits it).
 
-Một brief = một việc = một nhánh.
+One brief = one job = one branch.
 
-### Chia cho nhiều worker (Opus tự đánh giá)
+### Splitting across several workers (Opus decides)
 
-Việc nặng thì Opus quyết có chia hay không; không bắt buộc. Chia khi **cả ba** đúng:
-- các phần **không đụng chung file** (kể cả file cấu hình, lockfile, file index/export dùng chung);
-- **không phần nào cần kết quả của phần khác** để bắt đầu;
-- mỗi phần tự có mục Kiểm tra riêng, kiểm được một mình.
+For heavy work Opus decides whether to split; it is not mandatory. Split when **all three** hold:
+- the parts **do not touch the same files** (including config, lockfiles, shared index/export files);
+- **no part needs another part's result** to start;
+- each part has its own Checks and can be verified alone.
 
-Không chia khi: các phần cùng sửa một file, việc nhỏ (chia tốn công viết brief và review hơn là làm một lần), hoặc dùng chung tài nguyên chỉ có một (điện thoại qua adb, database local, máy đo).
+Do not split when: the parts edit the same file, the job is small (splitting costs more brief-writing and review than doing it once), or they share a single resource (a phone over adb, a local database, a measuring device).
 
-Phần phụ thuộc nhau thì chạy **nối tiếp**: phần sau dùng `--base worker/<phần-trước>` để bắt đầu từ nhánh của phần trước.
+Dependent parts run **in sequence**: the later part uses `--base worker/<earlier-part>` to start from the earlier part's branch.
 
-Cách chạy song song:
-- Tối đa khoảng 3–4 worker một lúc: người dùng phải xem và duyệt lệnh ở từng tab watch.
-- Mỗi worker một tab `run_in_terminal`, `--name` khác nhau; mỗi worker tự có worktree và nhánh riêng.
-- Một Monitor chờ tất cả: lặp qua các thư mục run, in ra mỗi khi một run được Stop hook cho dừng (dòng cuối `gate.log` là `cho dừng`) hoặc có `DONE` (xem mục 3; không dùng dòng `status:`).
-- Review từng run như bình thường. Đạt hết thì đề xuất người dùng thứ tự merge (worker không được merge). Sau khi người dùng merge, chạy `ocgo-verify --dir <repo>` trên nhánh đã ghép để chắc các phần không phá nhau.
+How to run in parallel:
+- At most about 3–4 workers at a time: the user must watch and approve commands in each watch tab.
+- One `run_in_terminal` tab per worker, a different `--name` each; each worker gets its own worktree and branch.
+- One Monitor waits for all of them: loop over the run directories and print whenever a run was allowed to stop by the Stop hook (the last line of `gate.log` is `allowed stop`) or has `DONE` (see section 3; do not use the `status:` line).
+- Review each run as usual. When all pass, propose a merge order to the user (the worker may not merge). After the user merges, run `ocgo-verify --dir <repo>` on the merged branch to make sure the parts do not break each other.
 
-## 2. Chạy
+## 2. Run
 
-- **Luôn `--watch` (mặc định)**, không `--headless` trừ khi người dùng nói rõ.
-- `run_in_terminal` (không dùng Bash), rồi `show_pane` terminal đúng tab:
-  `ocgo-worker --name <tên> [--branch feat/x] [--base main] --task-file <brief.md>`
-- Nhánh nền: `git fetch` ngay trước khi chạy, rồi truyền `--base origin/<nhánh>`. Ref local có thể đã cũ (ví dụ sau khi một PR merge trên GitHub), và worker sẽ bắt đầu từ commit cũ. Lưu ý: `--base origin/<nhánh>` làm nhánh worker *theo dõi* nhánh nền, nên `git push` trần có thể đẩy vào nhánh nền (luật chặn chỉ chặn main/master). Brief phải ghi lệnh push tường minh `git push -u origin HEAD:<nhánh-worker>` ở lần push đầu.
-- Repo mới: lần đầu Claude Code hỏi trust thư mục; nhắc người dùng chọn Yes (master không bấm thay).
-- Mặc định flash. Chỉ lên model mạnh hơn (`--list-models`, `--model`) khi flash đã fail ở việc này.
+- **Always `--watch` (the default)**, never `--headless` unless the user says so explicitly. Exception: there is no TUI to watch in the cloud, so use `--headless` there.
+- Use `run_in_terminal` (not Bash), then `show_pane` on that terminal tab:
+  `ocgo-worker --name <name> [--branch feat/x] [--base main] --task-file <brief.md>`
+- Base branch: `git fetch` right before running, then pass `--base origin/<branch>`. The local ref may be stale (for example after a PR merged on GitHub) and the worker would start from an old commit. Note: `--base origin/<branch>` makes the worker branch *track* the base branch, so a bare `git push` could push into the base branch (the deny rules only block main/master). The brief must state an explicit push command `git push -u origin HEAD:<worker-branch>` for the first push.
+- New repo: the first time, Claude Code asks to trust the directory; remind the user to choose Yes (the master does not click for them).
+- Default is flash. Move to a stronger model (`--list-models`, `--model`) only after flash has failed at this job.
 
-## 3. Chờ
+## 3. Wait
 
-Không poll bằng sleep. Monitor tới khi **Stop hook đã cho worker dừng** (dòng cuối `gate.log` bắt đầu bằng `cho dừng`) hoặc tiến trình đã thoát (`DONE`):
-`until tail -n1 <run>/gate.log 2>/dev/null | grep -q ' cho dừng' || test -f <run>/DONE; do sleep 3; done`
+Do not poll with sleep. Monitor until the **Stop hook has allowed the worker to stop** (the last line of `gate.log` contains `allowed stop`) or the process has exited (`DONE`):
+`until tail -n1 <run>/gate.log 2>/dev/null | grep -qE ' (allowed stop|cho dừng)' || test -f <run>/DONE; do sleep 3; done`
 
-**Không dùng dòng `status:` trong `result.md` làm tín hiệu xong.** Worker hay ghi `status: done` *trước* khi verify; Stop hook chặn lại và worker còn chạy tiếp (sửa, `npm ci`, verify lại, có khi hạ thành `partial`). Review lúc đó là review bản dở. Ở `--watch`, TUI vẫn mở sau khi xong nên `DONE` chỉ có khi người dùng thoát; cũng đừng chờ PID thoát.
+**Do not use the `status:` line in `result.md` as the done signal.** The worker often writes `status: done` *before* verifying; the Stop hook blocks it and the worker keeps going (fixing, `npm ci`, verifying again, sometimes downgrading to `partial`). Reviewing then means reviewing a half-finished version. In `--watch` the TUI stays open after it finishes, so `DONE` only appears when the user exits; do not wait for the PID to exit either.
 
-Trước khi review, kiểm lại: dòng cuối `gate.log` là `cho dừng`, và đọc `status:` *lúc đó* (có thể đã đổi). Bị chặn rồi worker làm tiếp thì dòng mới trong `gate.log` sẽ là `chặn N/3`: chờ tiếp.
+Before reviewing, re-check: the last line of `gate.log` is `allowed stop`, and read `status:` *at that moment* (it may have changed). If it was blocked and the worker carried on, the new line in `gate.log` will be `blocked N/3`: keep waiting.
 
-Worker không thể ghi `status: done` khi chưa verify PASS: Stop hook chặn và bắt sửa, tối đa 3 lần rồi tự hạ thành `partial`.
+The worker cannot write `status: done` without a passing verify: the Stop hook blocks and makes it fix things, at most 3 times, then downgrades to `partial` itself.
 
-## 4. Review theo tầng, rẻ trước đắt sau
+## 4. Review in layers, cheap first
 
-1. `ocgo-worker --review <run>` (Bash). Một lệnh, output gọn:
-   - status worker tự báo, số vòng sửa, số lần hook chặn;
-   - **verify do master chạy lại độc lập** (verify project + mục Kiểm tra); log đầy đủ ở file, chỉ đọc khi FAIL;
-   - **đối chiếu lời khai**: commit có thật và là HEAD, nhánh đúng, đã push khớp origin, run CI đúng SHA và success, PR đúng nhánh và head;
-   - **đường tắt / rủi ro**: .skip/.only, tắt kiểm tra kiểu/lint, `any`, catch rỗng, TODO, log gỡ lỗi, chữ giống key, xoá test/assert, đổi code mà không đổi test, đụng CI/cấu hình kiểm, lockfile đổi lạ, file nhị phân; kèm `file:dòng`.
-   - Có FAIL, hoặc WARN đụng test/CI/đường tắt mà brief không cho → rework luôn, chưa cần nhìn tiếp.
-2. Diff: chỉ mở đúng `file:dòng` mà bước 1 chỉ ra, hoặc file lõi của việc (`git -C <worktree> diff <base> -- <file>`). Không đọc cả diff lớn. Logic không có test nào bắt được thì Opus tự đọc đúng phần đó.
-3. UI: xem **một** ảnh `contact.png` (Read). Chỉ mở ảnh lẻ hoặc browser pane ở chỗ nghi ngờ; cần thử dữ liệu xấu thì dùng skill `break-ui`.
-4. Kết luận và ghi lại:
-   - **Đạt**: `ocgo-worker --verdict <run> pass "lý do ngắn"`, báo người dùng nhánh + bằng chứng, đề xuất merge (người dùng quyết).
-   - **Chưa đạt**: `--verdict <run> rework "..."`, rồi giao lại trên đúng phiên: `ocgo-worker --resume <run> --task-file <nhận-xét.md>` (chạy bằng `run_in_terminal`). Nhận xét chỉ rõ ảnh nào / file nào, sai gì, kỳ vọng gì.
-   - **Quá 2 vòng sửa** hoặc việc nặng về gu: `--verdict <run> takeover "..."`; master tự làm phần đó hoặc viết lại brief. Không để vòng lặp đốt token.
-   - Blocked / cần quyết định: hỏi người dùng.
+1. `ocgo-worker --review <run>` (Bash). One command, compact output:
+   - the worker's self-reported status, number of rework rounds, number of hook blocks;
+   - **verify re-run independently by the master** (project verify + Checks section); the full log is in a file, read it only on FAIL;
+   - **claims vs reality**: the commit exists and is HEAD, the branch is right, the push matches origin, the CI run is for the right SHA and succeeded, the PR has the right branch and head;
+   - **shortcuts / risks**: .skip/.only, disabled type/lint checks, `any`, empty catch, TODO, debug logging, key-like strings, deleted tests/asserts, code changed without tests, CI/check config touched, odd lockfile changes, binary files; with `file:line`.
+   - A FAIL, or a WARN about tests/CI/shortcuts that the brief did not allow → rework straight away, no need to look further.
+2. Diff: open only the exact `file:line` that step 1 points at, or the core file of the job (`git -C <worktree> diff <base> -- <file>`). Do not read a whole large diff. Logic that no test catches is for Opus to read itself, just that part.
+3. UI: look at **one** image, `contact.png` (Read). Open single images or the browser pane only where in doubt; to try bad data use the `break-ui` skill.
+4. Conclude and record:
+   - **Pass**: `ocgo-worker --verdict <run> pass "short reason"`, tell the user the branch + evidence, propose merging (the user decides).
+   - **Not pass**: `--verdict <run> rework "..."`, then hand it back on the same session: `ocgo-worker --resume <run> --task-file <feedback.md>` (run with `run_in_terminal`). The feedback names which image / file, what is wrong, what is expected.
+   - **More than 2 rework rounds** or the work is mostly taste: `--verdict <run> takeover "..."`; the master does that part or rewrites the brief. Do not let the loop burn tokens.
+   - Blocked / needs a decision: ask the user.
 
-`~/.local/state/ocgo/reviews.tsv` gom mọi verdict: thỉnh thoảng đọc để biết loại việc nào worker làm tốt, loại nào nên tự làm.
+`~/.local/state/ocgo/reviews.tsv` collects every verdict: read it now and then to learn which kinds of work the worker does well and which to do yourself.
 
-## 5. Dọn
+## 5. Clean up
 
-Sau khi người dùng merge: `git -C <repo> worktree remove <worktree>`, xoá nhánh `worker/...` nếu không dùng. Hỏi trước khi xoá.
+After the user merges: `git -C <repo> worktree remove <worktree>`, delete the `worker/...` branch if unused. Ask before deleting.
 
-## Luật cứng (script đã chặn, brief vẫn nhắc)
+## Hard rules (the script already blocks them; briefs still repeat them)
 
-Không push main/master, không force-push, không tag/release, không merge, không đổi remote/config, không sửa `.ocgo/`. Key ở `~/.config/ocgo/key`: không đọc, in hay commit.
+No push to main/master, no force-push, no tag/release, no merge, no changing remote/config, no editing `.ocgo/`. The key lives in `~/.config/ocgo/key`: never read, print or commit it.

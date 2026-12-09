@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Mẫu verify cho project không có UI. Copy thành <project>/.ocgo/verify.sh rồi sửa CHECKS.
-# Chạy bởi ocgo-verify với cwd = thư mục code; in PASS/FAIL từng lệnh; exit 1 nếu có lệnh fail.
+# Verify template for projects without UI. Copy to <project>/.ocgo/verify.sh and edit CHECKS.
+# Run by ocgo-verify with cwd = the code directory; prints PASS/FAIL per command; exits 1 if any fails.
 set -uo pipefail
 
-# --- CẤU HÌNH: mỗi lệnh kiểm một dòng ---
+# --- CONFIG: one check command per line ---
 CHECKS=(
   "npm test --silent"
   "npm run -s lint"
 )
-# --- HẾT CẤU HÌNH ---
+# --- END CONFIG ---
 
 fail=0; i=0
 for c in ${CHECKS[@]+"${CHECKS[@]}"}; do

@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# Verify mặc định khi project chưa có .ocgo/verify.sh: tự nhận diện loại project và chạy test, lint, typecheck có sẵn.
-# Chỉ chạy những gì project đã khai báo (script trong package.json, công cụ đã cài), không cài thêm gì.
-# Muốn khác (thêm UI, bỏ build nặng, không build local...): copy một mẫu trong templates/ thành .ocgo/verify.sh.
+# Default verify when the project has no .ocgo/verify.sh: detects the project type and runs the existing test, lint and typecheck.
+# Only runs what the project already declares (package.json scripts, installed tools); installs nothing.
+# For anything different (add UI, skip heavy builds, no local build...): copy a template from templates/ to .ocgo/verify.sh.
 set -uo pipefail
 fail=0; ran=0; i=0
-check() {  # check "<lệnh>"
+check() {  # check "<command>"
   i=$((i + 1)); ran=$((ran + 1))
   if bash -c "$1" > "$VERIFY_OUT/check-$i.log" 2>&1; then echo "PASS $1"
   else echo "FAIL $1 (log: $VERIFY_OUT/check-$i.log)"; tail -8 "$VERIFY_OUT/check-$i.log" | sed 's/^/     /'; fail=1; fi
 }
 have() { command -v "$1" >/dev/null 2>&1; }
 
-# Luôn kiểm: không có lỗi khoảng trắng / dấu xung đột merge trong thay đổi so với nhánh gốc.
+# Always check: no whitespace errors / merge-conflict markers in the changes against the base branch.
 base="$(git rev-parse --verify -q origin/main >/dev/null && echo origin/main || (git rev-parse --verify -q main >/dev/null && echo main) || true)"
 if [ -n "$base" ]; then check "git diff --check $base...HEAD"; fi
 
@@ -19,7 +19,7 @@ if [ -n "$base" ]; then check "git diff --check $base...HEAD"; fi
 if [ -f package.json ]; then
   pm=npm
   [ -f pnpm-lock.yaml ] && pm=pnpm; [ -f yarn.lock ] && pm=yarn; { [ -f bun.lockb ] || [ -f bun.lock ]; } && pm=bun
-  [ -d node_modules ] || echo "WARN chưa có node_modules: chạy '$pm install' trước nếu cần"
+  [ -d node_modules ] || echo "WARN no node_modules: run '$pm install' first if needed"
   scripts="$(node -e 'const s=require("./package.json").scripts||{};for(const k of Object.keys(s))console.log(k+"\t"+s[k])' 2>/dev/null || true)"
   has_script() { printf '%s\n' "$scripts" | awk -F'\t' -v k="$1" '$1==k && $2 !~ /no test specified/ {f=1} END{exit !f}'; }
   for s in typecheck type-check lint test; do
@@ -48,7 +48,7 @@ if [ -f go.mod ] && have go; then check "go vet ./..."; check "go test ./..."; f
 # Swift package
 if [ -f Package.swift ] && have swift; then check "swift test"; fi
 
-# Shell script trong diff: kiểm cú pháp
+# Shell scripts in the diff: syntax check
 if [ -n "$base" ]; then
   while IFS= read -r f; do
     [ -f "$f" ] || continue
@@ -56,9 +56,9 @@ if [ -n "$base" ]; then
   done < <(git diff --name-only "$base...HEAD" 2>/dev/null)
 fi
 
-# Có Xcode project hoặc Gradle mà không có verify.sh riêng: không tự build (nặng, có project cấm build local).
-ls ./*.xcodeproj >/dev/null 2>&1 && echo "WARN có Xcode project: thêm lệnh build/test vào .ocgo/verify.sh nếu muốn kiểm"
-{ [ -f gradlew ] || ls ./*/gradlew >/dev/null 2>&1; } && echo "WARN có Gradle: không tự build; thêm vào .ocgo/verify.sh hoặc kiểm qua CI (ocgo-check ci-green)"
+# Xcode project or Gradle without its own verify.sh: do not build automatically (heavy; some projects forbid local builds).
+ls ./*.xcodeproj >/dev/null 2>&1 && echo "WARN Xcode project found: add build/test commands to .ocgo/verify.sh if you want them checked"
+{ [ -f gradlew ] || ls ./*/gradlew >/dev/null 2>&1; } && echo "WARN Gradle found: not built automatically; add it to .ocgo/verify.sh or check via CI (ocgo-check ci-green)"
 
-[ "$ran" -gt 0 ] || echo "WARN không nhận diện được lệnh kiểm nào: dựa vào mục Kiểm tra của brief"
+[ "$ran" -gt 0 ] || echo "WARN no check command detected: relying on the brief's Checks section"
 exit "$fail"

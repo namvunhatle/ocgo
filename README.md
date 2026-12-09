@@ -35,4 +35,4 @@ Defaults: model `deepseek-v4.1-flash`, endpoint `https://opencode.ai/inference/g
 | `templates/` | `verify.sh` starters |
 | `skill/ocgo-worker/` | Claude Code skill for the master session |
 
-Note: script messages, the worker prompt and the skill are currently in Vietnamese.
+Result files use the headings `## Status`, `## Evidence`, `## Checks`; the old Vietnamese headings (`## Trạng thái`, `## Bằng chứng`, `## Kiểm tra`) are still understood.

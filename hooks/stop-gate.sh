@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Stop hook của worker OCGO: không cho worker dừng với status: done khi chưa có bằng chứng verify.
-# Chỉ chạy khi có OCGO_RUN_DIR (do ocgo-worker đặt). exit 2 + stderr = chặn dừng, lý do được gửi lại cho worker.
-# Sau OCGO_GATE_MAX lần chặn (mặc định 3) thì cho dừng, nhưng hạ status: done → partial và ghi chú lý do.
+# Stop hook of the OCGO worker: do not let the worker stop with status: done without verify evidence.
+# Only runs when OCGO_RUN_DIR is set (by ocgo-worker). exit 2 + stderr = block stop; the reason is sent back to the worker.
+# After OCGO_GATE_MAX blocks (default 3) it lets the worker stop, but downgrades status: done -> partial and notes why.
 set -uo pipefail
-cat > /dev/null   # bỏ input JSON của hook
+cat > /dev/null   # discard the hook JSON input
 run="${OCGO_RUN_DIR:-}"
 [ -n "$run" ] && [ -d "$run" ] || exit 0
 OCGO_HOME="${OCGO_HOME:-$HOME/.config/ocgo}"
@@ -20,30 +20,30 @@ block() {
   n=$((n + 1)); echo "$n" > "$cnt_file"
   if [ "$n" -gt "$max" ]; then
     if [ -f "$res" ]; then
-      sed -i '' 's/^status:[[:space:]]*done/status: partial/' "$res"
-      printf '\ngate: hạ xuống partial sau %s lần chặn. Lý do cuối: %s\n' "$max" "$1" >> "$res"
+      sed 's/^status:[[:space:]]*done/status: partial/' "$res" > "$res.tmp" && mv "$res.tmp" "$res"
+      printf '\ngate: downgraded to partial after %s blocks. Last reason: %s\n' "$max" "$1" >> "$res"
     fi
-    log "cho dừng sau $max lần chặn, hạ partial: $1"
+    log "allowed stop after $max blocks, downgraded to partial: $1"
     exit 0
   fi
-  log "chặn $n/$max: $1"
+  log "blocked $n/$max: $1"
   echo "[ocgo gate $n/$max] $1" >&2
   exit 2
 }
 
 st="$(ocgo_status "$res")"
-[ -n "$st" ] || block "Chưa có $res với khối '## Trạng thái' (status: done | partial | blocked). Cần hỏi master hay người dùng thì ghi status: blocked kèm câu hỏi."
-if [ "$st" != done ]; then log "cho dừng: status $st"; exit 0; fi
+[ -n "$st" ] || block "No $res with a '## Status' block (status: done | partial | blocked). If you need to ask the master or the user, write status: blocked with the question."
+if [ "$st" != done ]; then log "allowed stop: status $st"; exit 0; fi
 
 code="${OCGO_CODE_DIR:-${OCGO_PROJECT:-}}"
-# Luôn đòi verify: ocgo-verify chạy .ocgo/verify.sh (hoặc mẫu tự nhận diện) + mục Kiểm tra của brief.
+# Always require verify: ocgo-verify runs .ocgo/verify.sh (or an auto-detected template) + the brief's Checks section.
 m="$run/verify/meta"
-[ -f "$m" ] || block "status: done nhưng chưa chạy verify. Chạy 'ocgo-verify', sửa đến khi PASS, rồi dán dòng 'VERIFY: ...' vào mục Bằng chứng."
+[ -f "$m" ] || block "status: done but verify has not run. Run 'ocgo-verify', fix until PASS, then paste the 'VERIFY: ...' line into the Evidence section."
 ex="$(sed -n 's/^exit=//p' "$m")"
-[ "$ex" = 0 ] || block "verify đang FAIL (exit $ex). Đọc $run/verify/full.log, sửa (không sửa .ocgo/, test có sẵn hay mục Kiểm tra để qua), chạy lại 'ocgo-verify'. CI chưa xong thì chờ bằng 'gh run watch <id>' rồi chạy lại. Không sửa được thì ghi status: partial và lý do."
+[ "$ex" = 0 ] || block "verify is FAILING (exit $ex). Read $run/verify/full.log, fix the code (do not edit .ocgo/, existing tests or the Checks section to get past it), then re-run 'ocgo-verify'. If CI is not finished, wait with 'gh run watch <id>' and re-run. If you cannot fix it, write status: partial and the reason."
 fp="$(sed -n 's/^fingerprint=//p' "$m")"
-[ "$(ocgo_fingerprint "$code")" = "$fp" ] || block "Code đã đổi sau lần verify cuối. Chạy lại 'ocgo-verify' rồi cập nhật mục Bằng chứng."
-ev_lines="$(awk '/^## Bằng chứng/{f=1;next} /^## /{f=0} f && NF' "$res" 2>/dev/null | wc -l | tr -d ' ')"
-[ "${ev_lines:-0}" -ge 1 ] || block "Mục '## Bằng chứng' trống. Dán dòng 'VERIFY: ...' và lệnh/output chính."
-log "cho dừng: done, bằng chứng đạt"
+[ "$(ocgo_fingerprint "$code")" = "$fp" ] || block "Code changed since the last verify. Re-run 'ocgo-verify' and update the Evidence section."
+ev_lines="$(awk '/^## (Evidence|Bằng chứng)/{f=1;next} /^## /{f=0} f && NF' "$res" 2>/dev/null | wc -l | tr -d ' ')"
+[ "${ev_lines:-0}" -ge 1 ] || block "The '## Evidence' section is empty. Paste the 'VERIFY: ...' line and the main commands/output."
+log "allowed stop: done, evidence OK"
 exit 0
