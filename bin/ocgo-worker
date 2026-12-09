@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Gọi worker OCGO từ bất kỳ project nào. Script thật: ~/.config/ocgo/ocgo-worker.sh (xem --help).
-# Project = thư mục hiện tại (hoặc thư mục cha gần nhất có .ocgo/). Mặc định --watch (TUI);
-# truyền --headless sau đó sẽ ghi đè.
-exec "$HOME/.config/ocgo/ocgo-worker.sh" --watch "$@"
+# Launch the OCGO worker from any project (the real script is $OCGO_HOME/ocgo-worker.sh, see --help).
+# Project = current directory (or the nearest parent with .ocgo/). Defaults to --watch (TUI); a later --headless overrides it.
+exec "${OCGO_HOME:-$HOME/.config/ocgo}/ocgo-worker.sh" --watch "$@"

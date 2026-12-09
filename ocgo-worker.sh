@@ -70,7 +70,7 @@ while [ $# -gt 0 ]; do
     --run-path) run_path="${2:?}"; shift ;;
     --list-models) list=1 ;;
     --task-file) tf="${2:?--task-file needs a value}"; [ -r "$tf" ] || die "Cannot read $tf"; task="$(cat "$tf")"; shift ;;
-    -h|--help) sed -n '2,33p' "${BASH_SOURCE[0]}"; exit 0 ;;
+    -h|--help) awk 'NR>1 && /^#/{print; next} NR>1{exit}' "${BASH_SOURCE[0]}"; exit 0 ;;
     --) shift; task="$*"; break ;;
     -*) die "Invalid option: $1 (see --help)" ;;
     *) task="$1" ;;
@@ -134,8 +134,8 @@ if [ "$runs" = 1 ]; then
   exit 0
 fi
 
-# Extract the commands in the code block of the "## Checks" section (brief or feedback). The old Vietnamese heading still works.
-extract_checks() { printf '%s\n' "$1" | awk '/^## /{sec=($0 ~ /^## (Checks|Kiểm tra)/); next} sec && /^```/{fence=!fence; next} sec && fence'; }
+# Extract the commands in the code block of the "## Checks" section (brief or feedback).
+extract_checks() { printf '%s\n' "$1" | awk '/^## /{sec=($0 ~ /^## Checks/); next} sec && /^```/{fence=!fence; next} sec && fence'; }
 resolve_run() { case "$1" in /*) echo "$1" ;; *) echo "$runs_dir/$1" ;; esac; }
 if [ -n "$run_path" ]; then resolve_run "$run_path"; exit 0; fi
 
@@ -148,9 +148,9 @@ if [ -n "$review" ]; then
   code="${worktree_path:-$repo}"
   echo "== Run: $run_dir"
   echo "== Status (reported by the worker)"
-  awk '/^## (Status|Trạng thái)/{f=1;next} /^## /{f=0} f && NF' "$run_dir/result.md" 2>/dev/null || echo "(no result.md yet)"
-  rounds="$(grep -cE '^=== (Round|Vòng) ' "$run_dir/task.txt" 2>/dev/null || true)"; echo "rework rounds: ${rounds:-0}"
-  [ -f "$run_dir/gate.log" ] && echo "gate: $(grep -cE 'blocked|chặn' "$run_dir/gate.log" || true) block(s)"
+  awk '/^## Status/{f=1;next} /^## /{f=0} f && NF' "$run_dir/result.md" 2>/dev/null || echo "(no result.md yet)"
+  rounds="$(grep -cE '^=== Round ' "$run_dir/task.txt" 2>/dev/null || true)"; echo "rework rounds: ${rounds:-0}"
+  [ -f "$run_dir/gate.log" ] && echo "gate: $(grep -cE blocked "$run_dir/gate.log" || true) block(s)"
   echo "== Verify (re-run independently by the master: the project's verify + the brief's Checks section)"
   [ -n "${accept_file:-}" ] && [ -s "$accept_file" ] && echo "INFO task-specific checks: $(grep -cv '^#' "$accept_file" || true) command(s) ($accept_file)"
   "$OCGO_HOME/ocgo-verify.sh" --run "$run_dir" --as master || true
@@ -175,7 +175,7 @@ if [ -n "$verdict_run" ]; then
   [ -f "$run_dir/meta.env" ] || die "Run not found: $run_dir."
   # shellcheck disable=SC1091
   . "$run_dir/meta.env"
-  rounds="$(grep -cE '^=== (Round|Vòng) ' "$run_dir/task.txt" 2>/dev/null || true)"
+  rounds="$(grep -cE '^=== Round ' "$run_dir/task.txt" 2>/dev/null || true)"
   reason="$(printf '%s' "$task" | tr '\t\n' '  ')"
   printf '\n## %s\nverdict: %s\nrounds: %s\nmodel: %s\nreason: %s\n' "$(date '+%Y-%m-%d %H:%M')" "$verdict" "${rounds:-0}" "$model" "$reason" >> "$run_dir/review.md"
   mkdir -p "$STATE"
@@ -250,7 +250,7 @@ if [ -n "$resume" ]; then
   . "$run_dir/meta.env"
   if [ -n "$cli_model" ]; then model="$cli_model"; fi
   result="$run_dir/result.md"
-  prev="$(grep -cE '^=== (Round|Vòng) ' "$run_dir/task.txt" 2>/dev/null || true)"
+  prev="$(grep -cE '^=== Round ' "$run_dir/task.txt" 2>/dev/null || true)"
   round=$(( ${prev:-0} + 2 ))
   add_args=(); for a in "${meta_add_dirs[@]}"; do add_args+=(--add-dir "$a"); done
   prompt="=== Master feedback (round $round) ===

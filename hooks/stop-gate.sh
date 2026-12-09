@@ -43,7 +43,7 @@ ex="$(sed -n 's/^exit=//p' "$m")"
 [ "$ex" = 0 ] || block "verify is FAILING (exit $ex). Read $run/verify/full.log, fix the code (do not edit .ocgo/, existing tests or the Checks section to get past it), then re-run 'ocgo-verify'. If CI is not finished, wait with 'gh run watch <id>' and re-run. If you cannot fix it, write status: partial and the reason."
 fp="$(sed -n 's/^fingerprint=//p' "$m")"
 [ "$(ocgo_fingerprint "$code")" = "$fp" ] || block "Code changed since the last verify. Re-run 'ocgo-verify' and update the Evidence section."
-ev_lines="$(awk '/^## (Evidence|Bằng chứng)/{f=1;next} /^## /{f=0} f && NF' "$res" 2>/dev/null | wc -l | tr -d ' ')"
+ev_lines="$(awk '/^## Evidence/{f=1;next} /^## /{f=0} f && NF' "$res" 2>/dev/null | wc -l | tr -d ' ')"
 [ "${ev_lines:-0}" -ge 1 ] || block "The '## Evidence' section is empty. Paste the 'VERIFY: ...' line and the main commands/output."
 log "allowed stop: done, evidence OK"
 exit 0

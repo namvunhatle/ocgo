@@ -61,7 +61,7 @@ ocgo-check no-diff-outside 'android/**' 'docs/**'  # nothing edited outside the 
 test "$(gh issue view 12 --json state -q .state)" = CLOSED   # issue
 ```
 
-Write few commands, but on target: each command checks one thing that, if wrong, means the job is broken. Feedback for `--resume` may also have a `## Checks` section: its commands are added on top. (The old Vietnamese headings `## Kiểm tra`, `## Trạng thái`, `## Bằng chứng` are still understood.)
+Write few commands, but on target: each command checks one thing that, if wrong, means the job is broken. Feedback for `--resume` may also have a `## Checks` section: its commands are added on top.
 
 If a state is missing from `STATES` in verify-ui, write it in the brief so the worker adds a route/demo for it (the worker cannot edit `.ocgo/`; if `STATES` needs changing, the master asks the user and edits it).
 
@@ -93,10 +93,17 @@ How to run in parallel:
 - New repo: the first time, Claude Code asks to trust the directory; remind the user to choose Yes (the master does not click for them).
 - Default is flash. Move to a stronger model (`--list-models`, `--model`) only after flash has failed at this job.
 
+### Claude Code cloud (master = Sonnet/Opus, worker = DeepSeek)
+
+The container is ephemeral and has no TUI, so each session needs this once:
+- `OCGO_KEY` as an environment secret; `./install.sh` in the environment's setup script (or by hand at session start). Also needs `claude` and `git` in PATH.
+- Run with `--headless` through Bash `run_in_background: true` (not `run_in_terminal`). When the process exits, `<run>/DONE` exists, so wait for that (you are notified when the background command ends); no need to poll `gate.log`.
+- The worktree lives in the container: the worker must `git push -u origin HEAD:<worker-branch>` (brief says so) or the work is lost when the container is reclaimed.
+
 ## 3. Wait
 
 Do not poll with sleep. Monitor until the **Stop hook has allowed the worker to stop** (the last line of `gate.log` contains `allowed stop`) or the process has exited (`DONE`):
-`until tail -n1 <run>/gate.log 2>/dev/null | grep -qE ' (allowed stop|cho dừng)' || test -f <run>/DONE; do sleep 3; done`
+`until tail -n1 <run>/gate.log 2>/dev/null | grep -qE ' allowed stop' || test -f <run>/DONE; do sleep 3; done`
 
 **Do not use the `status:` line in `result.md` as the done signal.** The worker often writes `status: done` *before* verifying; the Stop hook blocks it and the worker keeps going (fixing, `npm ci`, verifying again, sometimes downgrading to `partial`). Reviewing then means reviewing a half-finished version. In `--watch` the TUI stays open after it finishes, so `DONE` only appears when the user exits; do not wait for the PID to exit either.
 

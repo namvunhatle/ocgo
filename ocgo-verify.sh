@@ -22,7 +22,7 @@ while [ $# -gt 0 ]; do
     --as) as="${2:?}"; shift ;;
     --dir) code="${2:?}"; run=""; shift ;;
     --project) proj="${2:?}"; shift ;;
-    -h|--help) sed -n '2,13p' "${BASH_SOURCE[0]}"; exit 0 ;;
+    -h|--help) awk 'NR>1 && /^#/{print; next} NR>1{exit}' "${BASH_SOURCE[0]}"; exit 0 ;;
     *) echo "ocgo-verify: invalid option: $1" >&2; exit 2 ;;
   esac
   shift

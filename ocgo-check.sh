@@ -74,6 +74,6 @@ case "$cmd" in
     [ -z "$outside" ] || no "no-diff-outside: touched files outside scope: ${outside:0:200}"
     ok "no-diff-outside: diff only within $*"
     ;;
-  ""|-h|--help) sed -n '2,13p' "${BASH_SOURCE[0]}"; exit 0 ;;
+  ""|-h|--help) awk 'NR>1 && /^#/{print; next} NR>1{exit}' "${BASH_SOURCE[0]}"; exit 0 ;;
   *) no "ocgo-check: unknown check '$cmd' (see --help)" ;;
 esac

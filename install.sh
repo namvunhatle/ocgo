@@ -6,10 +6,10 @@ dest="${OCGO_HOME:-$HOME/.config/ocgo}"
 mkdir -p "$dest/claude-home" "$HOME/.local/bin" "$HOME/.claude/skills/ocgo-worker"
 cp "$here"/ocgo-*.sh "$here"/review-scan.sh "$here"/lib.sh "$dest"/
 cp -r "$here"/hooks "$here"/templates "$dest"/
-mkdir -p "$dest/bin" && cp "$here"/bin/ocgo-check "$dest/bin/"
+mkdir -p "$dest/bin" && ln -sf "$dest/ocgo-check.sh" "$dest/bin/ocgo-check"
 cp "$here"/bin/ocgo-worker "$HOME/.local/bin/"
 cp "$here"/skill/ocgo-worker/SKILL.md "$HOME/.claude/skills/ocgo-worker/"
-chmod +x "$dest"/*.sh "$dest"/hooks/*.sh "$dest"/bin/* "$HOME/.local/bin/ocgo-worker"
+chmod +x "$dest"/*.sh "$dest"/hooks/*.sh "$HOME/.local/bin/ocgo-worker"
 ln -sf "$dest/ocgo-verify.sh" "$HOME/.local/bin/ocgo-verify"
 ln -sf "$dest/ocgo-check.sh" "$HOME/.local/bin/ocgo-check"
 # worker settings (deny rules + stop-gate hook), paths for this machine
