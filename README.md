@@ -1,22 +1,38 @@
 # ocgo
 
-Worker OCGO: giao việc cho DeepSeek (qua OpenCode Go) từ Claude Code.
+Run a Claude Code worker on DeepSeek (via OpenCode Go) from any project. A master Claude session plans and reviews; the worker edits code, tests, commits and reports.
 
-## Cài
+## Install
 
 ```bash
 ./install.sh
 ```
 
+Installs to `~/.config/ocgo` and `~/.local/bin` (make sure it is on `PATH`), links `ocgo-verify` and `ocgo-check`, writes the worker's `settings.json` (deny rules, `stop-gate` hook) and installs the `ocgo-worker` skill. Safe to re-run.
+
 ## Key
 
-Đặt biến môi trường `OCGO_KEY` (secret của cloud environment) hoặc ghi vào `~/.config/ocgo/key` (chmod 600). Không commit key.
+Set `OCGO_KEY` (for cloud, an environment variable or secret), or write it to `~/.config/ocgo/key` (`chmod 600`). Never commit it.
 
-`install.sh` cũng sinh `~/.config/ocgo/claude-home/settings.json` (luật chặn push main, force-push, rm -rf, sudo... và hook `stop-gate`) từ `claude-home-settings.template.json`, và tạo symlink `ocgo-verify`, `ocgo-check` vào `~/.local/bin`.
+## Use
 
-## Chạy
+```bash
+ocgo-worker "task or brief"             # local: --watch TUI, you approve commands
+ocgo-worker --headless "task or brief"  # cloud / no TUI
+ocgo-worker --list-models
+ocgo-worker --help
+```
 
-- Local: `ocgo-worker ...` (mặc định `--watch`, TUI để duyệt lệnh).
-- Cloud (không có TUI): `~/.config/ocgo/ocgo-worker.sh --headless ...`
+Defaults: model `deepseek-v4.1-flash`, endpoint `https://opencode.ai/inference/go/anthropic` (override with `OCGO_MODEL`, `OCGO_BASE_URL`). Per-project settings go in that project's `.ocgo/config.sh`.
 
-Cấu hình riêng mỗi project nằm trong `.ocgo/config.sh` của project đó. Skill: `skill/ocgo-worker/SKILL.md`.
+## Layout
+
+| Path | Purpose |
+| --- | --- |
+| `ocgo-worker.sh` | the worker launcher |
+| `ocgo-verify.sh`, `ocgo-check.sh`, `review-scan.sh` | verification and review helpers |
+| `hooks/stop-gate.sh` | blocks `status: done` until verified |
+| `templates/` | `verify.sh` starters |
+| `skill/ocgo-worker/` | Claude Code skill for the master session |
+
+Note: script messages, the worker prompt and the skill are currently in Vietnamese.

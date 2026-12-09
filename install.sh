@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Cài ocgo-worker vào ~/.config/ocgo, ~/.local/bin và skill của Claude Code. Chạy lại được nhiều lần.
+# Install ocgo-worker into ~/.config/ocgo, ~/.local/bin and the Claude Code skills dir. Safe to re-run.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 dest="${OCGO_HOME:-$HOME/.config/ocgo}"
@@ -12,7 +12,7 @@ cp "$here"/skill/ocgo-worker/SKILL.md "$HOME/.claude/skills/ocgo-worker/"
 chmod +x "$dest"/*.sh "$dest"/hooks/*.sh "$dest"/bin/* "$HOME/.local/bin/ocgo-worker"
 ln -sf "$dest/ocgo-verify.sh" "$HOME/.local/bin/ocgo-verify"
 ln -sf "$dest/ocgo-check.sh" "$HOME/.local/bin/ocgo-check"
-# settings của worker (luật chặn + hook stop-gate), đường dẫn theo máy này
+# worker settings (deny rules + stop-gate hook), paths for this machine
 sed "s#__OCGO_HOME__#$dest#g" "$here/claude-home-settings.template.json" > "$dest/claude-home/settings.json"
-case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) echo "Lưu ý: thêm $HOME/.local/bin vào PATH." ;; esac
-echo "Đã cài. Đặt OCGO_KEY (không ghi key vào repo). Cloud: ocgo-worker --headless ..."
+case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) echo "Note: add $HOME/.local/bin to PATH." ;; esac
+echo "Installed. Set OCGO_KEY (never commit it). Cloud: ocgo-worker --headless ..."
