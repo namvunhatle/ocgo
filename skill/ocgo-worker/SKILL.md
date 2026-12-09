@@ -1,138 +1,117 @@
 ---
 name: ocgo-worker
-description: Hand work to the OCGO worker (DeepSeek via OpenCode Go) and review the result, in any project. Use when the user says "giao cho worker", "để worker làm", "chạy ocgo-worker", "hand this to the worker", when the master needs a code/test/commit task done by the worker, or when reviewing or re-assigning work the worker already did.
+description: Hand work to the OCGO worker (DeepSeek via OpenCode Go) from a Claude Code cloud session and review the result. Use when the user says "giao cho worker", "để worker làm", "chạy ocgo-worker", "hand this to the worker", when the master needs a code/test/commit task done by the worker, or when reviewing or re-assigning work the worker already did.
 ---
 
-# OCGO worker: hand off, verify, review
+# OCGO worker (cloud): hand off, verify, review
 
-Opus (the master) only uses its head: decides what "done" means, writes the brief, grades quality. The worker (DeepSeek, cheap) does the work, verifies itself and submits evidence. The master does not redo delegated work and **does not read long logs or whole code files**.
+The **master** is this session (Opus or Sonnet). It decides what "done" means, writes the brief, grades quality. The **worker** (DeepSeek, cheap) edits code, verifies itself and reports with evidence. The master does not redo delegated work and **does not read long logs or whole code files**.
 
-## Delegate or do it yourself (decide before writing a brief)
+## 0. Cloud setup (once per session)
 
-Delegating is not cheaper by itself: Opus still pays for reading, writing the brief, reviewing and coordinating. Answer 3 questions; if any answer is "no", **do it yourself**:
+The container is ephemeral and has no TUI.
+- `OCGO_KEY` is an environment secret. Never read, print or commit it.
+- `ocgo-worker` must be on PATH. If `command -v ocgo-worker` fails, run `./install.sh` from the ocgo repo (idempotent). Needs `claude`, `git`, `gh`.
+- If the project has `.ocgo/`, read `config.sh` and `rules.md`; read `CLAUDE.md` too (project rules beat these).
+- Without `.ocgo/verify.sh`, `ocgo-verify` auto-detects: `git diff --check`, shell syntax in the diff, Node test/lint/typecheck, ruff/mypy/pytest, cargo, go, swift. It never builds Xcode/Gradle. For more, propose `.ocgo/verify.sh` from `templates/verify-basic.sh` (command list) or `verify-ui.sh` (Playwright screenshots, `contact.png`); ask the user first. The worker cannot edit `.ocgo/` or the Checks section.
+- **Work lives only in the container.** The worker must push its branch (`git push -u origin HEAD:<worker-branch>`, stated in the brief) or the work is lost when the container is reclaimed.
+- `gh pr ...` may be refused in cloud (GraphQL). Then use `gh api repos/{owner}/{repo}/pulls` for PRs, and keep `ocgo-check pr` out of Checks.
 
-1. **Is the brief much shorter than the code?** If the expected code is ≥ ~3x the brief, delegate. If the brief would have to paste most of the solution (YAML, function signatures, full markup), or the job is under ~200 lines, do it yourself.
-2. **Can the worker check that it is done?** If there is a test, command or grep that measures it, delegate. If "correct" depends on taste or eyes (motion, spacing, UI feel), do it yourself, or delegate only the skeleton.
-3. **Is it independent of the session context?** If a few files with clear paths are enough, delegate. If it needs a decision just made, a branch just merged, an open PR or a bug just seen in this session, do it yourself.
+## 1. Delegate or do it yourself
 
-Also: several independent parts can be delegated in parallel to save time. Each `--watch` worker costs the user attention (trust, approving commands), so when they are busy or away, do small jobs yourself. Tell the user briefly whether you chose "delegate" or "do it myself", and why, before starting.
+Delegating is not free: you still pay for the brief, review and coordination. If any answer is "no", **do it yourself**:
 
-## 0. Setup (once per project)
+1. Is the brief much shorter than the code (expected code ≥ ~3x the brief)? If the brief would paste most of the solution, or the job is under ~200 lines, do it yourself.
+2. Can the worker check it is done (a test, command or grep)? If "correct" depends on taste or eyes, do it yourself, or delegate only the skeleton.
+3. Is it independent of this session's context? If it needs a decision just made, an open PR or a bug just seen, do it yourself.
 
-- If `.ocgo/` exists, read `config.sh` and `rules.md`. If there is a `CLAUDE.md`, read its master/worker section (project rules beat the rules here).
-- Without `.ocgo/verify.sh`, `ocgo-verify` uses the auto-detecting template (`templates/verify-auto.sh`): `git diff --check`, shell syntax in the diff, Node test/lint/typecheck scripts, ruff/mypy/pytest, cargo test/clippy, go vet/test, swift test. It never builds Xcode/Gradle on its own.
-- If more is needed, propose creating `.ocgo/verify.sh` (ask the user first): `verify-basic.sh` (a list of commands) or `verify-ui.sh` (dev server + Playwright screenshots of every state × viewport, checks console / horizontal scroll / clipped text / tap targets, builds `contact.png`; needs `npm i -D playwright`).
-- Verify is the shared contract: the worker and the master run the same command. The worker cannot edit `.ocgo/` or the Checks section.
+Tell the user in one line: "delegate" or "do it myself", and why.
 
-## 1. Brief (a file, then `--task-file`)
+## 2. Brief (a file, then `--task-file`)
 
-**The worker is DeepSeek 4.1 flash, Haiku/Sonnet class: good when shown the way, prone to rambling or overdoing it when it has to guess.** Opus decides all the design; the worker only executes. A brief for flash must be:
+The worker (DeepSeek flash, Haiku/Sonnet class) is good when shown the way and prone to overdoing it when it has to guess. The master decides all design. A brief must be:
 
-- **Small:** one job touches about 1–3 files. Bigger jobs are split into several briefs in sequence.
-- **Pointing at the exact spot:** full paths, names of the functions/components to change; paste the signature or the relevant snippet so the worker does not have to search.
-- **Decided:** wherever there are several ways, Opus picks one and gives a short reason; the worker does not weigh architecture.
-- **With a model to imitate:** point at a similar file/function in the repo ("do it like `src/x.ts`").
-- **Numbered steps**, each with a quick way to self-check.
-- **A NOT-to-do list:** no refactoring, no renaming, no new libraries, no edits outside the listed files, no extra "improvements", no format/style changes to other files.
-- The Checks section always includes `ocgo-check no-diff-outside <allowed files>` to stop scope creep.
+- **Small:** one job = about 1–3 files = one branch. Bigger jobs are split into briefs in sequence.
+- **Pointing at the exact spot:** full paths, function/component names, the relevant signature or snippet.
+- **Decided:** where there are several ways, pick one; the worker does not weigh architecture.
+- **With a model to imitate:** "do it like `src/x.ts`".
+- **Numbered steps**, each with a quick self-check.
+- **A NOT-to-do list:** no refactoring, renaming, new libraries, edits outside the listed files, extra "improvements", or style changes elsewhere.
+- Checks always include `ocgo-check no-diff-outside <allowed files>`.
 
-The worker cannot see the chat. Opus's most valuable contribution is deciding "done" before delegating.
+The worker cannot see the chat. Deciding "done" before delegating is the master's most valuable contribution.
 
 ```
 # <task name>
 ## Goal
 ## Done when        (measurable, in words)
-## References       (UI: image/Figma/example component, full paths; states needed: empty, loading, error, long data...)
+## References       (example files/components, full paths; states needed: empty, loading, error, long data...)
 ## Context          (files to read; decisions already made; what must NOT change)
-## Limits           (file scope, whether to push, whether tests may be edited)
-## Checks           (code block, one command per line; exit 0 = pass. ocgo-verify runs it itself, the worker cannot edit it)
+## Limits           (file scope, push command, whether tests may be edited)
+## Checks           (code block, one command per line; exit 0 = pass. ocgo-verify runs it, the worker cannot edit it)
 ```
 
-The `## Checks` section turns "Done when" into runnable commands, for any kind of work:
+`## Checks` turns "Done when" into runnable commands:
 
 ```
-npm test -- src/cart.test.ts                    # code: the test for exactly what changed
-grep -q 'export function parseSha' src/rules.ts # code: the API exists
-ocgo-check ci-green android.yml                 # GitHub: CI is green on exactly the HEAD commit
-ocgo-check pushed                               # branch pushed, matches HEAD
-ocgo-check pr main                              # PR open into main, head matches HEAD
-ocgo-check commits-conventional                 # commits follow the convention
+npm test -- src/cart.test.ts                       # the test for exactly what changed
+grep -q 'export function parseSha' src/rules.ts    # the API exists
+ocgo-check ci-green android.yml                    # CI green on exactly the HEAD commit
+ocgo-check pushed                                  # branch pushed, matches HEAD
+ocgo-check pr main                                 # PR open into main, head matches HEAD
+ocgo-check commits-conventional                    # commits follow the convention
 ocgo-check no-diff-outside 'android/**' 'docs/**'  # nothing edited outside the scope
-test "$(gh issue view 12 --json state -q .state)" = CLOSED   # issue
 ```
 
-Write few commands, but on target: each command checks one thing that, if wrong, means the job is broken. Feedback for `--resume` may also have a `## Checks` section: its commands are added on top.
+Few commands, each on target. Feedback for `--resume` may also have `## Checks`; its commands are added on top.
 
-If a state is missing from `STATES` in verify-ui, write it in the brief so the worker adds a route/demo for it (the worker cannot edit `.ocgo/`; if `STATES` needs changing, the master asks the user and edits it).
+### Splitting across several workers
 
-One brief = one job = one branch.
+Split only when **all three** hold: parts touch **different files** (including config, lockfiles, shared index files); **no part needs another's result**; each has its own Checks. Otherwise do not split. Dependent parts run in sequence with `--base worker/<earlier-part>`. Run at most 3–4 in parallel, a different `--name` each (own worktree and branch).
 
-### Splitting across several workers (Opus decides)
+## 3. Run
 
-For heavy work Opus decides whether to split; it is not mandatory. Split when **all three** hold:
-- the parts **do not touch the same files** (including config, lockfiles, shared index/export files);
-- **no part needs another part's result** to start;
-- each part has its own Checks and can be verified alone.
+Always `--headless`, started with Bash `run_in_background: true`:
 
-Do not split when: the parts edit the same file, the job is small (splitting costs more brief-writing and review than doing it once), or they share a single resource (a phone over adb, a local database, a measuring device).
+```bash
+git fetch origin
+ocgo-worker --headless --name <name> [--branch feat/x] --base origin/<branch> --task-file <brief.md>
+```
 
-Dependent parts run **in sequence**: the later part uses `--base worker/<earlier-part>` to start from the earlier part's branch.
+- Fetch first and pass `--base origin/<branch>`: a local ref may be stale. That makes the worker branch *track* the base, so a bare `git push` could hit the base branch (deny rules only block main/master): the brief must give the explicit `git push -u origin HEAD:<worker-branch>`.
+- Default model is flash. Move to a stronger one (`--list-models`, `--model`) only after flash failed at this job.
+- Parallel workers: one background Bash per worker.
 
-How to run in parallel:
-- At most about 3–4 workers at a time: the user must watch and approve commands in each watch tab.
-- One `run_in_terminal` tab per worker, a different `--name` each; each worker gets its own worktree and branch.
-- One Monitor waits for all of them: loop over the run directories and print whenever a run was allowed to stop by the Stop hook (the last line of `gate.log` is `allowed stop`) or has `DONE` (see section 3; do not use the `status:` line).
-- Review each run as usual. When all pass, propose a merge order to the user (the worker may not merge). After the user merges, run `ocgo-verify --dir <repo>` on the merged branch to make sure the parts do not break each other.
+## 4. Wait
 
-## 2. Run
+Do not poll or sleep. The background command ends when the worker process exits; you are notified. Then `<run>/DONE` exists (find the run with `ocgo-worker --runs`).
 
-- **Always `--watch` (the default)**, never `--headless` unless the user says so explicitly. Exception: there is no TUI to watch in the cloud, so use `--headless` there.
-- Use `run_in_terminal` (not Bash), then `show_pane` on that terminal tab:
-  `ocgo-worker --name <name> [--branch feat/x] [--base main] --task-file <brief.md>`
-- Base branch: `git fetch` right before running, then pass `--base origin/<branch>`. The local ref may be stale (for example after a PR merged on GitHub) and the worker would start from an old commit. Note: `--base origin/<branch>` makes the worker branch *track* the base branch, so a bare `git push` could push into the base branch (the deny rules only block main/master). The brief must state an explicit push command `git push -u origin HEAD:<worker-branch>` for the first push.
-- New repo: the first time, Claude Code asks to trust the directory; remind the user to choose Yes (the master does not click for them).
-- Default is flash. Move to a stronger model (`--list-models`, `--model`) only after flash has failed at this job.
+**Do not trust the `status:` line in `result.md` before the process exits.** The worker may write `status: done` before verifying; the Stop hook blocks it (max 3 times, then downgrades to `partial`). `gate.log` shows `blocked N/3` or `allowed stop`. Read `status:` only after the exit.
 
-### Claude Code cloud (master = Sonnet/Opus, worker = DeepSeek)
+## 5. Review in layers, cheap first
 
-The container is ephemeral and has no TUI, so each session needs this once:
-- `OCGO_KEY` as an environment secret; `./install.sh` in the environment's setup script (or by hand at session start). Also needs `claude` and `git` in PATH.
-- Run with `--headless` through Bash `run_in_background: true` (not `run_in_terminal`). When the process exits, `<run>/DONE` exists, so wait for that (you are notified when the background command ends); no need to poll `gate.log`.
-- The worktree lives in the container: the worker must `git push -u origin HEAD:<worker-branch>` (brief says so) or the work is lost when the container is reclaimed.
-
-## 3. Wait
-
-Do not poll with sleep. Monitor until the **Stop hook has allowed the worker to stop** (the last line of `gate.log` contains `allowed stop`) or the process has exited (`DONE`):
-`until tail -n1 <run>/gate.log 2>/dev/null | grep -qE ' allowed stop' || test -f <run>/DONE; do sleep 3; done`
-
-**Do not use the `status:` line in `result.md` as the done signal.** The worker often writes `status: done` *before* verifying; the Stop hook blocks it and the worker keeps going (fixing, `npm ci`, verifying again, sometimes downgrading to `partial`). Reviewing then means reviewing a half-finished version. In `--watch` the TUI stays open after it finishes, so `DONE` only appears when the user exits; do not wait for the PID to exit either.
-
-Before reviewing, re-check: the last line of `gate.log` is `allowed stop`, and read `status:` *at that moment* (it may have changed). If it was blocked and the worker carried on, the new line in `gate.log` will be `blocked N/3`: keep waiting.
-
-The worker cannot write `status: done` without a passing verify: the Stop hook blocks and makes it fix things, at most 3 times, then downgrades to `partial` itself.
-
-## 4. Review in layers, cheap first
-
-1. `ocgo-worker --review <run>` (Bash). One command, compact output:
-   - the worker's self-reported status, number of rework rounds, number of hook blocks;
-   - **verify re-run independently by the master** (project verify + Checks section); the full log is in a file, read it only on FAIL;
-   - **claims vs reality**: the commit exists and is HEAD, the branch is right, the push matches origin, the CI run is for the right SHA and succeeded, the PR has the right branch and head;
-   - **shortcuts / risks**: .skip/.only, disabled type/lint checks, `any`, empty catch, TODO, debug logging, key-like strings, deleted tests/asserts, code changed without tests, CI/check config touched, odd lockfile changes, binary files; with `file:line`.
-   - A FAIL, or a WARN about tests/CI/shortcuts that the brief did not allow → rework straight away, no need to look further.
-2. Diff: open only the exact `file:line` that step 1 points at, or the core file of the job (`git -C <worktree> diff <base> -- <file>`). Do not read a whole large diff. Logic that no test catches is for Opus to read itself, just that part.
-3. UI: look at **one** image, `contact.png` (Read). Open single images or the browser pane only where in doubt; to try bad data use the `break-ui` skill.
-4. Conclude and record:
-   - **Pass**: `ocgo-worker --verdict <run> pass "short reason"`, tell the user the branch + evidence, propose merging (the user decides).
-   - **Not pass**: `--verdict <run> rework "..."`, then hand it back on the same session: `ocgo-worker --resume <run> --task-file <feedback.md>` (run with `run_in_terminal`). The feedback names which image / file, what is wrong, what is expected.
-   - **More than 2 rework rounds** or the work is mostly taste: `--verdict <run> takeover "..."`; the master does that part or rewrites the brief. Do not let the loop burn tokens.
+1. `ocgo-worker --review <run>`: one compact output:
+   - self-reported status, rework rounds, hook blocks;
+   - **verify re-run independently by the master** (project verify + Checks); the full log is in a file, read it only on FAIL;
+   - **claims vs reality**: commit exists and is HEAD, branch right, push matches origin, CI run is for the right SHA, PR has the right head;
+   - **shortcuts/risks** with `file:line`: .skip/.only, disabled type/lint, `any`, empty catch, TODO, debug logging, key-like strings, deleted tests, code without tests, CI/check config touched, odd lockfile changes, binaries.
+   - A FAIL, or a WARN the brief did not allow → rework immediately.
+2. Diff: open only the `file:line` from step 1 or the core file (`git -C <worktree> diff <base> -- <file>`). Logic no test catches is for the master to read, just that part.
+3. UI work: Read `contact.png` (one image). Open single images only where in doubt.
+4. Record the verdict:
+   - **Pass**: `ocgo-worker --verdict <run> pass "reason"`; tell the user branch + evidence and propose a PR/merge (the user decides; the worker may not merge).
+   - **Rework**: `--verdict <run> rework "..."`, then `ocgo-worker --resume <run> --headless --task-file <feedback.md>` (background Bash). Feedback names the file/image, what is wrong, what is expected.
+   - **More than 2 rework rounds**, or mostly taste: `--verdict <run> takeover "..."`; the master does that part or rewrites the brief.
    - Blocked / needs a decision: ask the user.
 
-`~/.local/state/ocgo/reviews.tsv` collects every verdict: read it now and then to learn which kinds of work the worker does well and which to do yourself.
+After parallel workers all pass, propose a merge order, then run `ocgo-verify --dir <repo>` on the merged result.
 
-## 5. Clean up
+`~/.local/state/ocgo/reviews.tsv` collects verdicts: it shows which jobs the worker does well.
 
-After the user merges: `git -C <repo> worktree remove <worktree>`, delete the `worker/...` branch if unused. Ask before deleting.
+## 6. Clean up
 
-## Hard rules (the script already blocks them; briefs still repeat them)
+After the user merges: `git -C <repo> worktree remove <worktree>` and delete the `worker/...` branch if unused. Ask before deleting.
 
-No push to main/master, no force-push, no tag/release, no merge, no changing remote/config, no editing `.ocgo/`. The key lives in `~/.config/ocgo/key`: never read, print or commit it.
+## Hard rules (the script already blocks them; briefs repeat them)
+
+No push to main/master, no force-push, no tag/release, no merge, no changing remote/config, no editing `.ocgo/`. Never read, print or commit the key.
