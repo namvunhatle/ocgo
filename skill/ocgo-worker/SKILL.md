@@ -19,11 +19,13 @@ The container is ephemeral and has no TUI.
 
 ## 1. Delegate or do it yourself
 
-Delegating is not free: you still pay for the brief, review and coordination. If any answer is "no", **do it yourself**:
+The default is to **do it yourself**. Delegating is not free: you still pay for the brief, review and coordination. Delegate only when all three answers are "yes"; if any answer is "no", **do it yourself**:
 
 1. Is the brief much shorter than the code (expected code ≥ ~3x the brief)? If the brief would paste most of the solution, or the job is under ~200 lines, do it yourself.
 2. Can the worker check it is done (a test, command or grep)? If "correct" depends on taste or eyes, do it yourself, or delegate only the skeleton.
 3. Is it independent of this session's context? If it needs a decision just made, an open PR or a bug just seen, do it yourself.
+
+Beyond the three questions, delegate only with one more reason: three or more independent pieces running in parallel, or work that reads or produces a lot of output the master does not need to see (for example reading dozens of files). Do not delegate when pieces edit the same file, steps depend on each other, the job is small, or the split is by kind of work (write / test / review) instead of by context. If `ocgo-worker` says the worker is disabled (`enabled=0` in `.ocgo/config.sh` or `OCGO_ENABLED=0`), do it yourself and re-enable only when the user says so.
 
 Tell the user in one line: "delegate" or "do it myself", and why.
 

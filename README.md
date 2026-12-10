@@ -23,7 +23,7 @@ ocgo-worker --list-models
 ocgo-worker --help
 ```
 
-Defaults: model `deepseek-v4.1-flash`, endpoint `https://opencode.ai/inference/go/anthropic` (override with `OCGO_MODEL`, `OCGO_BASE_URL`). Per-project settings go in that project's `.ocgo/config.sh`.
+Defaults: model `deepseek-v4.1-flash`, endpoint `https://opencode.ai/inference/go/anthropic` (override with `OCGO_MODEL`, `OCGO_BASE_URL`). Per-project settings go in that project's `.ocgo/config.sh`. To switch the worker off for a project, set `enabled=0` there (or `OCGO_ENABLED=0`): new runs and `--resume` are refused with a message telling the master to do the task itself, while `--runs`, `--review` and `--verdict` keep working. `OCGO_ENABLED=1` overrides it for one call.
 
 ## Layout
 
