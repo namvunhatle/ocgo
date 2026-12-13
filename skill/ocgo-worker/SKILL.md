@@ -11,7 +11,7 @@ The **master** is this session (Opus or Sonnet). It decides what "done" means, w
 
 The container is ephemeral and has no TUI.
 - `OCGO_KEY` is an environment secret. Never read, print or commit it.
-- `ocgo-worker` must be on PATH. If `command -v ocgo-worker` fails, run `./install.sh` from the ocgo repo (idempotent). Needs `claude`, `git`, `gh`.
+- `ocgo-worker` must be on PATH. If `command -v ocgo-worker` fails, run `./install.sh --cloud` from the ocgo repo (idempotent). Needs `claude`, `git`, `gh`.
 - If the project has `.ocgo/`, read `config.sh` and `rules.md`; read `CLAUDE.md` too (project rules beat these).
 - Without `.ocgo/verify.sh`, `ocgo-verify` auto-detects: `git diff --check`, shell syntax in the diff, Node test/lint/typecheck, ruff/mypy/pytest, cargo, go, swift. It never builds Xcode/Gradle. For more, propose `.ocgo/verify.sh` from `templates/verify-basic.sh` (command list) or `verify-ui.sh` (Playwright screenshots, `contact.png`); ask the user first. The worker cannot edit `.ocgo/` or the Checks section.
 - **Work lives only in the container.** The worker must push its branch (`git push -u origin HEAD:<worker-branch>`, stated in the brief) or the work is lost when the container is reclaimed.
