@@ -3,7 +3,7 @@
 # The master (Opus/Sonnet in the app) plans, hands out work and reviews. The worker edits code, tests, commits and reports.
 #
 # Usage:
-#   ocgo-worker [--watch|--headless] [--model ID] [--name NAME] [--project DIR] [--repo PATH]
+#   ocgo-worker [--watch|--headless] [--model ID] [--effort LEVEL] [--name NAME] [--project DIR] [--repo PATH]
 #               [--branch BRANCH] [--base REF] [--no-worktree] [--dry-run] ("task" | --task-file FILE)
 #   ocgo-worker --resume RUN ("feedback" | --task-file FILE)   hand work back to the same worker session
 #   ocgo-worker --runs                                           recent runs of the project
@@ -15,10 +15,11 @@
 # Project: the nearest directory with .ocgo/ (walking up from --project or the current directory);
 #   otherwise the git root of the current directory, otherwise the current directory itself.
 # .ocgo/config.sh (optional, bash; $PROJECT is available): repo, model, workdir (repo|project),
-#   worktree (1|0), enabled (1|0), runs_dir, extra_allowed, extra_denied.
+#   worktree (1|0), effort (low|medium|high|xhigh|max, default max), enabled (1|0), runs_dir, extra_allowed, extra_denied.
 #   enabled=0 (or OCGO_ENABLED=0) refuses new runs and --resume for the project, so the master does the work itself;
 #   --runs, --review, --verdict, --list-models and --dry-run still work.
 # .ocgo/rules.md  (optional): project-specific rules, merged into the worker's prompt.
+# Effort: --effort > OCGO_EFFORT > effort= in config.sh > max. It is passed to claude as --effort.
 # Precedence: command-line options > OCGO_* environment variables > .ocgo/config.sh > defaults.
 #
 # Worktree (on by default when there is a git repo): each run gets its own worktree at
@@ -52,13 +53,14 @@ clean_name() { printf '%s' "$1" | tr -c 'A-Za-z0-9._-' '-'; }
 . "$OCGO_HOME/lib.sh"
 status_of() { ocgo_status "$1"; }
 
-mode=watch; cli_model=""; name="worker"; cli_project=""; cli_repo=""; branch=""; base=""
+mode=watch; cli_model=""; cli_effort=""; name="worker"; cli_project=""; cli_repo=""; branch=""; base=""
 no_wt=0; dry=0; list=0; runs=0; resume=""; task=""; review=""; verdict_run=""; verdict=""; run_path=""; tail_run=""; tail_lines=30
 while [ $# -gt 0 ]; do
   case "$1" in
     --watch) mode=watch ;;
     --headless) mode=headless ;;
     --model) cli_model="${2:?--model needs a value}"; shift ;;
+    --effort) cli_effort="${2:?--effort needs a value}"; shift ;;
     --name) name="$(clean_name "${2:?--name needs a value}")"; shift ;;
     --project) cli_project="${2:?--project needs a value}"; shift ;;
     --repo) cli_repo="${2:?--repo needs a value}"; shift ;;
@@ -105,12 +107,14 @@ if [ -z "$PROJECT" ]; then PROJECT="$(git -C "$start" rev-parse --show-toplevel 
 slug="$(clean_name "$(basename "$PROJECT")")"
 
 # ---- Config: defaults < .ocgo/config.sh < OCGO_* < command line ----
-repo=""; model="muse-ember-1.1-free"; workdir="repo"; worktree=1; enabled=1; runs_dir=""; extra_allowed=""; extra_denied=""
+repo=""; model="muse-ember-1.1-free"; effort="max"; workdir="repo"; worktree=1; enabled=1; runs_dir=""; extra_allowed=""; extra_denied=""
 # shellcheck disable=SC1091
 if [ -f "$PROJECT/.ocgo/config.sh" ]; then . "$PROJECT/.ocgo/config.sh"; fi
-repo="${OCGO_REPO:-$repo}"; model="${OCGO_MODEL:-$model}"; enabled="${OCGO_ENABLED:-$enabled}"
+repo="${OCGO_REPO:-$repo}"; model="${OCGO_MODEL:-$model}"; effort="${OCGO_EFFORT:-$effort}"; enabled="${OCGO_ENABLED:-$enabled}"
 if [ -n "$cli_repo" ]; then repo="$cli_repo"; fi
 if [ -n "$cli_model" ]; then model="$cli_model"; fi
+if [ -n "$cli_effort" ]; then effort="$cli_effort"; fi
+case "$effort" in low|medium|high|xhigh|max) ;; *) die "Unknown effort '$effort' (use low, medium, high, xhigh or max)." ;; esac
 if [ "$no_wt" = 1 ]; then worktree=0; fi
 runs_dir="${runs_dir:-$STATE/runs/$slug}"
 ALLOWED="${OCGO_ALLOWED:-$BASE_ALLOWED${extra_allowed:+,$extra_allowed}}"
@@ -249,17 +253,17 @@ run_claude() {  # $1 = prompt, the rest: extra flags (session)
   if [ "$mode" = headless ]; then
     if command -v python3 >/dev/null && [ -f "$OCGO_HOME/ocgo-progress.py" ]; then
       # Progress lines (one per step) in output.log and on stdout; raw events in events.jsonl.
-      claude -p "$prompt" "$@" --model "$model" --permission-mode "$PERM_MODE" --settings "$PIN_SETTINGS" "${add_args[@]}" \
+      claude -p "$prompt" "$@" --model "$model" --effort "$effort" --permission-mode "$PERM_MODE" --settings "$PIN_SETTINGS" "${add_args[@]}" \
         --allowedTools "$ALLOWED" --disallowedTools "$DENIED" --output-format stream-json --verbose </dev/null 2>&1 \
         | python3 "$OCGO_HOME/ocgo-progress.py" --events "$run_dir/events.jsonl" | tee -a "$run_dir/output.log"
     else
-      claude -p "$prompt" "$@" --model "$model" --permission-mode "$PERM_MODE" --settings "$PIN_SETTINGS" "${add_args[@]}" \
+      claude -p "$prompt" "$@" --model "$model" --effort "$effort" --permission-mode "$PERM_MODE" --settings "$PIN_SETTINGS" "${add_args[@]}" \
         --allowedTools "$ALLOWED" --disallowedTools "$DENIED" </dev/null 2>&1 | tee -a "$run_dir/output.log"
     fi
     rc=${PIPESTATUS[0]}
     [ -s "$result" ] || cp "$run_dir/output.log" "$result"
   else
-    claude "$prompt" "$@" --model "$model" --permission-mode "$PERM_MODE" --settings "$PIN_SETTINGS" "${add_args[@]}" \
+    claude "$prompt" "$@" --model "$model" --effort "$effort" --permission-mode "$PERM_MODE" --settings "$PIN_SETTINGS" "${add_args[@]}" \
       --allowedTools "$ALLOWED" --disallowedTools "$DENIED"
     rc=$?
   fi
@@ -373,7 +377,7 @@ base      = ${base:-HEAD}
 cwd       = $cwd
 add-dirs  = ${add_dirs[*]}
 run_dir   = $run_dir
-model     = $model   mode = $mode
+model     = $model   effort = $effort   mode = $mode
 allowed   = $ALLOWED
 denied    = $DENIED
 --- prompt ---
