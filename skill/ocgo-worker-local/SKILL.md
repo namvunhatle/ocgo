@@ -87,18 +87,28 @@ Dependent parts run **in sequence**: the later part uses `--base worker/<earlier
 
 How to run in parallel:
 - At most about 3–4 workers at a time: the user must watch and approve commands in each watch tab.
-- One `run_in_terminal` tab per worker, a different `--name` each; each worker gets its own worktree and branch.
+- One watch terminal per worker (see "Where to run the watch terminal"), a different `--name` each; each worker gets its own worktree and branch.
 - One Monitor waits for all of them: loop over the run directories and print whenever a run was allowed to stop by the Stop hook (the last line of `gate.log` is `allowed stop`) or has `DONE` (see section 3; do not use the `status:` line).
 - Review each run as usual. When all pass, propose a merge order to the user (the worker may not merge). After the user merges, run `ocgo-verify --dir <repo>` on the merged branch to make sure the parts do not break each other.
 
 ## 2. Run
 
 - **Always `--watch` (the default)**, never `--headless` unless the user says so explicitly. Exception: there is no TUI to watch in the cloud, so use `--headless` there.
-- Use `run_in_terminal` (not Bash), then `show_pane` on that terminal tab:
+- Run it in a watch terminal (next section), never through Bash:
   `ocgo-worker --name <name> [--branch feat/x] [--base main] --task-file <brief.md>`
 - Base branch: `git fetch` right before running, then pass `--base origin/<branch>`. The local ref may be stale (for example after a PR merged on GitHub) and the worker would start from an old commit. Note: `--base origin/<branch>` makes the worker branch *track* the base branch, so a bare `git push` could push into the base branch (the deny rules only block main/master). The brief must state an explicit push command `git push -u origin HEAD:<worker-branch>` for the first push.
 - New repo: the first time, Claude Code asks to trust the directory; remind the user to choose Yes (the master does not click for them).
 - Default is flash. Move to a stronger model (`--list-models`, `--model`) only after flash has failed at this job.
+
+### Where to run the watch terminal
+
+`--watch` is a TUI, so it needs a terminal the user can see. Take the first that applies:
+
+1. **Claude desktop app** (the `run_in_terminal` tool is available): run the command with `run_in_terminal`, then `show_pane` on that terminal tab.
+2. **A terminal with panes** (rex, herdr, ghostty, tmux...), when `run_in_terminal` is not available and you are running inside one: open one new pane next to your own with that tool's CLI, for example `rex run --split=right -- bash -lc '<command>'` (check its `--help` for the exact flag), and read the output back with its capture command. One pane per worker.
+3. **Neither:** open a new terminal window yourself and run the command there. On macOS: `osascript -e 'tell application "Terminal" to do script "<command>"'`. Tell the user which window it is.
+
+Never run `--watch` through Bash: it has no TUI for the user to watch or approve commands in.
 
 ## 3. Wait
 
@@ -123,7 +133,7 @@ The worker cannot write `status: done` without a passing verify: the Stop hook b
 3. UI: look at **one** image, `contact.png` (Read). Open single images or the browser pane only where in doubt; to try bad data use the `break-ui` skill.
 4. Conclude and record:
    - **Pass**: `ocgo-worker --verdict <run> pass "short reason"`, tell the user the branch + evidence, propose merging (the user decides).
-   - **Not pass**: `--verdict <run> rework "..."`, then hand it back on the same session: `ocgo-worker --resume <run> --task-file <feedback.md>` (run with `run_in_terminal`). The feedback names which image / file, what is wrong, what is expected.
+   - **Not pass**: `--verdict <run> rework "..."`, then hand it back on the same session: `ocgo-worker --resume <run> --task-file <feedback.md>` (run it in a watch terminal). The feedback names which image / file, what is wrong, what is expected.
    - **More than 2 rework rounds** or the work is mostly taste: `--verdict <run> takeover "..."`; the master does that part or rewrites the brief. Do not let the loop burn tokens.
    - Blocked / needs a decision: ask the user.
 
