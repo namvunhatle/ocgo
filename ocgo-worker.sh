@@ -205,7 +205,7 @@ export_env() {
   export ANTHROPIC_SMALL_FAST_MODEL="$model"
   export ANTHROPIC_DEFAULT_SONNET_MODEL="$model" ANTHROPIC_DEFAULT_HAIKU_MODEL="$model" ANTHROPIC_DEFAULT_OPUS_MODEL="$model"
   export CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
-  export OCGO_HOME OCGO_RUN_DIR="$run_dir" OCGO_PROJECT="$1" OCGO_CODE_DIR="$2" OCGO_ACCEPT="${accept_file:-}"
+  export OCGO_HOME OCGO_RUN_DIR="$run_dir" OCGO_PROJECT="$1" OCGO_CODE_DIR="$2" OCGO_ACCEPT="${accept_file:-}" OCGO_BASE_COMMIT="${base_commit:-}"
 }
 
 finish() {

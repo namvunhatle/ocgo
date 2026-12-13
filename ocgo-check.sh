@@ -8,14 +8,15 @@
 #   ocgo-check pr [BASE]                  an open PR exists from the current branch (into BASE if given) and its head matches HEAD.
 #   ocgo-check clean                      no uncommitted changes.
 #   ocgo-check commits-conventional [BASE] every commit since BASE (default main) follows Conventional Commits.
-#   ocgo-check no-diff-outside GLOB...    the diff against main only touches paths matching GLOB (e.g. 'android/**').
+#   ocgo-check no-diff-outside GLOB...    the diff against the run's base commit (OCGO_BASE_COMMIT, else origin/main) only touches paths matching GLOB (e.g. 'android/**').
 set -uo pipefail
 cmd="${1:-}"; shift || true
 head="$(git rev-parse HEAD 2>/dev/null)" || { echo "FAIL ocgo-check: not a git repo"; exit 1; }
 branch="$(git branch --show-current)"
 ok() { echo "PASS $*"; exit 0; }
 no() { echo "FAIL $*"; exit 1; }
-base_ref() { local b="${1:-}"; [ -n "$b" ] && { echo "$b"; return; }; git rev-parse --verify -q origin/main >/dev/null && echo origin/main || echo main; }
+# Base for diffs: explicit argument > OCGO_BASE_COMMIT (the commit the worker branch started from) > origin/main > main.
+base_ref() { local b="${1:-}"; [ -n "$b" ] && { echo "$b"; return; }; [ -n "${OCGO_BASE_COMMIT:-}" ] && git cat-file -e "$OCGO_BASE_COMMIT^{commit}" 2>/dev/null && { echo "$OCGO_BASE_COMMIT"; return; }; git rev-parse --verify -q origin/main >/dev/null && echo origin/main || echo main; }
 
 case "$cmd" in
   ci-green)

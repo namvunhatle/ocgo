@@ -63,7 +63,7 @@ if [ -n "$accept" ] && [ -s "$accept" ]; then
   while IFS= read -r c || [ -n "$c" ]; do
     case "$c" in ''|'#'*) continue ;; esac
     i=$((i + 1))
-    if ( cd "$code" && PATH="$OCGO_HOME/bin:$PATH" bash -c "$c" ) > "$out/accept-$i.log" 2>&1; then
+    if ( cd "$code" && PATH="$OCGO_HOME/bin:$PATH" OCGO_BASE_COMMIT="${base_commit:-}" bash -c "$c" ) > "$out/accept-$i.log" 2>&1; then
       grep -E '^(PASS|FAIL|WARN) ' "$out/accept-$i.log" >> "$out/full.log" || echo "PASS [task] $c" >> "$out/full.log"
     else
       grep -E '^FAIL ' "$out/accept-$i.log" >> "$out/full.log" || echo "FAIL [task] $c (log: $out/accept-$i.log)" >> "$out/full.log"
