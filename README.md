@@ -38,6 +38,10 @@ Any model ID printed by `ocgo-worker --list-models` can be used. The worker pass
 3. `model=` in the project's `.ocgo/config.sh`
 4. the default, `muse-ember-1.1-free`
 
+### Thinking effort
+
+The worker always runs at **`max` effort** unless told otherwise: `--effort LEVEL`, `OCGO_EFFORT`, or `effort=` in `.ocgo/config.sh` (same precedence as the model). Levels: `low`, `medium`, `high`, `xhigh`, `max`. It is passed to Claude Code as `--effort`. Lower it for cheap mechanical jobs if speed or token use matters.
+
 Notes:
 
 - Models differ in how well they follow a brief. A stronger model helps with a job that needs more judgment; a cheaper one suits mechanical jobs. See the skill for when to delegate at all.
