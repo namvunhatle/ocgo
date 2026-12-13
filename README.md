@@ -41,6 +41,10 @@ Notes:
 - Only `deepseek-v4.1-flash` has been used in practice so far. Other models should work but are not tested here, and some may not support every tool-use feature Claude Code relies on. If one misbehaves, try another before changing the brief.
 - The verification step (`ocgo-verify`) does not depend on the model, so the same checks apply whichever model does the work.
 
+## Turning the worker off for a project
+
+Put `enabled=0` in the project's `.ocgo/config.sh` (or set `OCGO_ENABLED=0`) to refuse new runs and `--resume`, so the master does the work itself. `--runs`, `--review`, `--verdict`, `--list-models` and `--dry-run` still work. `OCGO_ENABLED=1` overrides it for a single call.
+
 ## Layout
 
 | Path | Purpose |
