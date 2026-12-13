@@ -9,6 +9,8 @@ Run a Claude Code worker on any model available through OpenCode (via OpenCode G
 ./install.sh --cloud    # Claude Code cloud session: master runs in the cloud (cloud skill)
 ```
 
+An existing worker `settings.json` is kept on reinstall, so your own additions survive; add `--reset-settings` to rewrite it from the template (the old file is saved as `settings.json.bak-<time>`).
+
 With no flag, a cloud session (`CLAUDE_CODE_REMOTE` set) gets the cloud skill and anything else the local one. Installs to `~/.config/ocgo` and `~/.local/bin` (make sure it is on `PATH`), links `ocgo-verify` and `ocgo-check`, writes the worker's `settings.json` (deny rules, `stop-gate` hook) and installs the `ocgo-worker` skill. Safe to re-run.
 
 ## Key
