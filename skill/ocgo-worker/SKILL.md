@@ -19,13 +19,18 @@ The container is ephemeral and has no TUI.
 
 ## 1. Delegate or do it yourself
 
-Delegating is not free: you still pay for the brief, review and coordination. If any answer is "no", **do it yourself**:
+**Default: one agent does the whole job.** The worker is a cost trade (a cheap model types the code), not a quality boost. Every delegation adds fixed costs: the brief, verify, diff review, maybe a rework round. Delegate only when all four hold; if any one fails, **do it yourself**.
 
-1. Is the brief much shorter than the code (expected code ≥ ~3x the brief)? If the brief would paste most of the solution, or the job is under ~200 lines, do it yourself.
-2. Can the worker check it is done (a test, command or grep)? If "correct" depends on taste or eyes, do it yourself, or delegate only the skeleton.
-3. Is it independent of this session's context? If it needs a decision just made, an open PR or a bug just seen, do it yourself.
+1. **Lots of mechanical work.** Expected code ≥ ~3x the brief (bulk migration, tests for many modules, a rename or API change across many files, a port with a clear model). If the brief would paste most of the solution, or the job is under ~200 lines, do it yourself.
+2. **A command measures "done"** (test, grep, CI, `ocgo-check`) that the worker runs itself and you can re-run in one line. If "correct" depends on taste or eyes (motion, spacing, UI feel), do it yourself, or delegate only the skeleton.
+3. **Independent of this session.** A few files with clear paths are enough. If it needs a decision just made, an open PR or a bug just seen, do it yourself.
+4. **A real reason to hand it off:** several independent jobs can run **in parallel**, or the job should run **without the user watching** (long, or the user is away). Without one, doing it inline is faster and cheaper.
 
-Tell the user in one line: "delegate" or "do it myself", and why.
+Never delegate: debugging in progress, design or architecture decisions, anything ambiguous, small edits, or jobs where the brief is the hard part.
+
+**One rework round is the limit.** If the second result is still wrong, `--verdict takeover` and finish it yourself; do not loop.
+
+Tell the user in one line before starting: "delegate" or "do it myself", and which condition decided it.
 
 ## 2. Brief (a file, then `--task-file`)
 
