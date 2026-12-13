@@ -20,13 +20,13 @@ done
 here="$(cd "$(dirname "$0")" && pwd)"
 dest="${OCGO_HOME:-$HOME/.config/ocgo}"
 mkdir -p "$dest/claude-home" "$HOME/.local/bin" "$HOME/.claude/skills/ocgo-worker"
-cp "$here"/ocgo-*.sh "$here"/review-scan.sh "$here"/lib.sh "$dest"/
+cp "$here"/ocgo-*.sh "$here"/review-scan.sh "$here"/lib.sh "$here"/ocgo-progress.py "$dest"/
 cp -r "$here"/hooks "$here"/templates "$dest"/
 mkdir -p "$dest/bin" && ln -sf "$dest/ocgo-check.sh" "$dest/bin/ocgo-check"
 cp "$here"/bin/ocgo-worker "$HOME/.local/bin/"
 if [ "$variant" = cloud ]; then skill_src="$here/skill/ocgo-worker/SKILL.md"; else skill_src="$here/skill/ocgo-worker-local/SKILL.md"; fi
 cp "$skill_src" "$HOME/.claude/skills/ocgo-worker/SKILL.md"
-chmod +x "$dest"/*.sh "$dest"/hooks/*.sh "$HOME/.local/bin/ocgo-worker"
+chmod +x "$dest"/*.sh "$dest"/ocgo-progress.py "$dest"/hooks/*.sh "$HOME/.local/bin/ocgo-worker"
 ln -sf "$dest/ocgo-verify.sh" "$HOME/.local/bin/ocgo-verify"
 ln -sf "$dest/ocgo-check.sh" "$HOME/.local/bin/ocgo-check"
 # worker settings (deny rules + stop-gate hook), paths for this machine.

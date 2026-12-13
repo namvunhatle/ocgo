@@ -7,6 +7,7 @@
 #               [--branch BRANCH] [--base REF] [--no-worktree] [--dry-run] ("task" | --task-file FILE)
 #   ocgo-worker --resume RUN ("feedback" | --task-file FILE)   hand work back to the same worker session
 #   ocgo-worker --runs                                           recent runs of the project
+#   ocgo-worker --tail RUN [--lines N]                           what a (headless) run is doing now: its last N progress lines (default 30) and whether it has exited
 #   ocgo-worker --review RUN                                     compact review pack for the master (status, re-run verify, diff, warnings, images)
 #   ocgo-worker --verdict RUN pass|rework|takeover "reason"      record the review verdict (review.md + ~/.local/state/ocgo/reviews.tsv)
 #   ocgo-worker --list-models
@@ -29,7 +30,7 @@
 #              other commands ask you to approve; commands in the denylist are blocked outright. Exit with /exit.
 #   --headless no TUI; commands outside the allowlist are refused.
 #
-# Each run: <runs_dir>/<time>-<name>/ holds task.txt, meta.env, result.md, output.log (headless),
+# Each run: <runs_dir>/<time>-<name>/ holds task.txt, meta.env, result.md, output.log (headless: one progress line per step, then the final answer), events.jsonl (headless: raw events),
 #   DONE (written when the worker process exits). Default runs_dir = ~/.local/state/ocgo/runs/<project>.
 # Key: OCGO_KEY or ~/.config/ocgo/key (chmod 600). Never print or commit the key.
 set -euo pipefail
@@ -52,7 +53,7 @@ clean_name() { printf '%s' "$1" | tr -c 'A-Za-z0-9._-' '-'; }
 status_of() { ocgo_status "$1"; }
 
 mode=watch; cli_model=""; name="worker"; cli_project=""; cli_repo=""; branch=""; base=""
-no_wt=0; dry=0; list=0; runs=0; resume=""; task=""; review=""; verdict_run=""; verdict=""; run_path=""
+no_wt=0; dry=0; list=0; runs=0; resume=""; task=""; review=""; verdict_run=""; verdict=""; run_path=""; tail_run=""; tail_lines=30
 while [ $# -gt 0 ]; do
   case "$1" in
     --watch) mode=watch ;;
@@ -68,6 +69,8 @@ while [ $# -gt 0 ]; do
     --resume) resume="${2:?--resume needs RUN}"; shift ;;
     --runs) runs=1 ;;
     --review) review="${2:?--review needs RUN}"; shift ;;
+    --tail) tail_run="${2:?--tail needs RUN}"; shift ;;
+    --lines) tail_lines="${2:?--lines needs a number}"; shift ;;
     --verdict) verdict_run="${2:?--verdict needs RUN}"; verdict="${3:?--verdict needs pass|rework|takeover}"; shift 2 ;;
     --run-path) run_path="${2:?}"; shift ;;
     --list-models) list=1 ;;
@@ -140,6 +143,17 @@ fi
 extract_checks() { printf '%s\n' "$1" | awk '/^## /{sec=($0 ~ /^## Checks/); next} sec && /^```/{fence=!fence; next} sec && fence'; }
 resolve_run() { case "$1" in /*) echo "$1" ;; *) echo "$runs_dir/$1" ;; esac; }
 if [ -n "$run_path" ]; then resolve_run "$run_path"; exit 0; fi
+
+# ---- --tail: live progress of a run (read-only) ----
+if [ -n "$tail_run" ]; then
+  run_dir="$(resolve_run "$tail_run")"
+  [ -f "$run_dir/meta.env" ] || die "Run not found: $run_dir (see --runs)."
+  case "$tail_lines" in ''|*[!0-9]*) die "--lines needs a number." ;; esac
+  if [ -f "$run_dir/DONE" ]; then echo "state: exited ($(sed -n 's/^exit=//p' "$run_dir/DONE"))"; else echo "state: running"; fi
+  if [ -s "$run_dir/output.log" ]; then tail -n "$tail_lines" "$run_dir/output.log"
+  else echo "(no progress yet: --watch runs have no log, headless runs write progress to output.log)"; fi
+  exit 0
+fi
 
 # ---- --review: compact info pack for the master ----
 if [ -n "$review" ]; then
@@ -233,8 +247,15 @@ run_claude() {  # $1 = prompt, the rest: extra flags (session)
   local rc
   set +e
   if [ "$mode" = headless ]; then
-    claude -p "$prompt" "$@" --model "$model" --permission-mode "$PERM_MODE" --settings "$PIN_SETTINGS" "${add_args[@]}" \
-      --allowedTools "$ALLOWED" --disallowedTools "$DENIED" </dev/null 2>&1 | tee -a "$run_dir/output.log"
+    if command -v python3 >/dev/null && [ -f "$OCGO_HOME/ocgo-progress.py" ]; then
+      # Progress lines (one per step) in output.log and on stdout; raw events in events.jsonl.
+      claude -p "$prompt" "$@" --model "$model" --permission-mode "$PERM_MODE" --settings "$PIN_SETTINGS" "${add_args[@]}" \
+        --allowedTools "$ALLOWED" --disallowedTools "$DENIED" --output-format stream-json --verbose </dev/null 2>&1 \
+        | python3 "$OCGO_HOME/ocgo-progress.py" --events "$run_dir/events.jsonl" | tee -a "$run_dir/output.log"
+    else
+      claude -p "$prompt" "$@" --model "$model" --permission-mode "$PERM_MODE" --settings "$PIN_SETTINGS" "${add_args[@]}" \
+        --allowedTools "$ALLOWED" --disallowedTools "$DENIED" </dev/null 2>&1 | tee -a "$run_dir/output.log"
+    fi
     rc=${PIPESTATUS[0]}
     [ -s "$result" ] || cp "$run_dir/output.log" "$result"
   else

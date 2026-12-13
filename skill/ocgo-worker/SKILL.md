@@ -91,6 +91,8 @@ ocgo-worker --headless --name <name> [--branch feat/x] --base origin/<branch> --
 
 Do not poll or sleep. The background command ends when the worker process exits; you are notified. Then `<run>/DONE` exists (find the run with `ocgo-worker --runs`).
 
+To tell the user what the worker is doing while it runs (it cannot be watched in the cloud), use `ocgo-worker --tail <run>`: it prints `state: running|exited` and the last 30 progress lines (`--lines N` for more), one line per step the worker took (files read, commands run, errors, the final answer). Call it when the user asks, or once after a long wait; do not loop on it. The raw events are in `<run>/events.jsonl` if a step needs a closer look.
+
 **Do not trust the `status:` line in `result.md` before the process exits.** The worker may write `status: done` before verifying; the Stop hook blocks it (max 3 times, then downgrades to `partial`). `gate.log` shows `blocked N/3` or `allowed stop`. Read `status:` only after the exit.
 
 ## 5. Review in layers, cheap first
