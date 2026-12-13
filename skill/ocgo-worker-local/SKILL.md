@@ -1,11 +1,11 @@
 ---
 name: ocgo-worker
-description: Hand work to the OCGO worker (a cheaper model via OpenCode Go, DeepSeek V4.1 Flash by default) and review the result, in any project. Use when the user says "giao cho worker", "để worker làm", "chạy ocgo-worker", "hand this to the worker", when the master needs a code/test/commit task done by the worker, or when reviewing or re-assigning work the worker already did.
+description: Hand work to the OCGO worker (a cheaper model via OpenCode Go, Muse Ember 1.1 by default) and review the result, in any project. Use when the user says "giao cho worker", "để worker làm", "chạy ocgo-worker", "hand this to the worker", when the master needs a code/test/commit task done by the worker, or when reviewing or re-assigning work the worker already did.
 ---
 
 # OCGO worker: hand off, verify, review
 
-Opus (the master) only uses its head: decides what "done" means, writes the brief, grades quality. The worker (a cheaper model, DeepSeek V4.1 Flash by default) does the work, verifies itself and submits evidence. The master does not redo delegated work and **does not read long logs or whole code files**.
+Opus (the master) only uses its head: decides what "done" means, writes the brief, grades quality. The worker (a cheaper model, Muse Ember 1.1 by default) does the work, verifies itself and submits evidence. The master does not redo delegated work and **does not read long logs or whole code files**.
 
 ## Delegate or do it yourself (decide before writing a brief)
 
@@ -33,7 +33,7 @@ Tell the user in one line before starting whether you chose "delegate" or "do it
 
 ## 1. Brief (a file, then `--task-file`)
 
-**The default worker is DeepSeek 4.1 flash, Haiku/Sonnet class (a different or weaker model may need an even smaller brief): good when shown the way, prone to rambling or overdoing it when it has to guess.** Opus decides all the design; the worker only executes. A brief for flash must be:
+**The worker is a cheaper model (default Muse Ember 1.1; the 21 runs reviewed so far used DeepSeek V4.1 Flash, Haiku/Sonnet class). Such models are good when shown the way and prone to rambling or overdoing it when they have to guess; a weaker or different one may need an even smaller brief.** Opus decides all the design; the worker only executes. A brief for a cheap model must be:
 
 - **Small:** one job touches about 1–3 files. Bigger jobs are split into several briefs in sequence.
 - **Pointing at the exact spot:** full paths, names of the functions/components to change; paste the signature or the relevant snippet so the worker does not have to search.
