@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ocgo-worker — run a Claude Code "worker" (DeepSeek via OpenCode Go) for ANY project.
+# ocgo-worker — run a Claude Code "worker" (any OpenCode Go model; default DeepSeek V4.1 Flash) for ANY project.
 # The master (Opus/Sonnet in the app) plans, hands out work and reviews. The worker edits code, tests, commits and reports.
 #
 # Usage:

@@ -1,11 +1,11 @@
 ---
 name: ocgo-worker
-description: Hand work to the OCGO worker (DeepSeek via OpenCode Go) from a Claude Code cloud session and review the result. Use when the user says "giao cho worker", "để worker làm", "chạy ocgo-worker", "hand this to the worker", when the master needs a code/test/commit task done by the worker, or when reviewing or re-assigning work the worker already did.
+description: Hand work to the OCGO worker (a cheaper model via OpenCode Go, DeepSeek V4.1 Flash by default) from a Claude Code cloud session and review the result. Use when the user says "giao cho worker", "để worker làm", "chạy ocgo-worker", "hand this to the worker", when the master needs a code/test/commit task done by the worker, or when reviewing or re-assigning work the worker already did.
 ---
 
 # OCGO worker (cloud): hand off, verify, review
 
-The **master** is this session (Opus or Sonnet). It decides what "done" means, writes the brief, grades quality. The **worker** (DeepSeek, cheap) edits code, verifies itself and reports with evidence. The master does not redo delegated work and **does not read long logs or whole code files**.
+The **master** is this session (Opus or Sonnet). It decides what "done" means, writes the brief, grades quality. The **worker** (a cheaper model, DeepSeek V4.1 Flash by default) edits code, verifies itself and reports with evidence. The master does not redo delegated work and **does not read long logs or whole code files**.
 
 ## 0. Cloud setup (once per session)
 
@@ -34,7 +34,7 @@ Tell the user in one line before starting: "delegate" or "do it myself", and whi
 
 ## 2. Brief (a file, then `--task-file`)
 
-The worker (DeepSeek flash, Haiku/Sonnet class) is good when shown the way and prone to overdoing it when it has to guess. The master decides all design. A brief must be:
+The worker (by default DeepSeek flash, Haiku/Sonnet class; a different or weaker model may need an even smaller brief) is good when shown the way and prone to overdoing it when it has to guess. The master decides all design. A brief must be:
 
 - **Small:** one job = about 1–3 files = one branch. Bigger jobs are split into briefs in sequence.
 - **Pointing at the exact spot:** full paths, function/component names, the relevant signature or snippet.
