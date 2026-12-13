@@ -48,12 +48,25 @@ Notes:
 
 Put `enabled=0` in the project's `.ocgo/config.sh` (or set `OCGO_ENABLED=0`) to refuse new runs and `--resume`, so the master does the work itself. `--runs`, `--review`, `--verdict`, `--list-models` and `--dry-run` still work. `OCGO_ENABLED=1` overrides it for a single call.
 
+## Following a headless run
+
+A headless run (`--headless`, used in the cloud) writes one progress line per step to `output.log` and prints it as it goes: files read, commands run, errors, then the final answer. The raw events are kept in `events.jsonl`. To see what a run is doing without reading logs:
+
+```bash
+ocgo-worker --runs                  # find the run
+ocgo-worker --tail <run>            # state (running / exited) and the last 30 progress lines
+ocgo-worker --tail <run> --lines 80
+```
+
+It needs `python3`; without it the run falls back to plain text output as before. `--watch` runs have no log: you watch the terminal instead.
+
 ## Layout
 
 | Path | Purpose |
 | --- | --- |
 | `ocgo-worker.sh` | the worker launcher |
 | `ocgo-verify.sh`, `ocgo-check.sh`, `review-scan.sh` | verification and review helpers |
+| `ocgo-progress.py` | turns a headless run's event stream into progress lines |
 | `hooks/stop-gate.sh` | blocks `status: done` until verified |
 | `templates/` | `verify.sh` starters |
 | `skill/ocgo-worker-local/` | skill for a master running in the desktop app (`--watch`, you approve commands) |
