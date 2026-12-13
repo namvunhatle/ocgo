@@ -5,10 +5,11 @@ Run a Claude Code worker on any model available through OpenCode (via OpenCode G
 ## Install
 
 ```bash
-./install.sh
+./install.sh            # your own machine: master runs in the desktop app (local skill)
+./install.sh --cloud    # Claude Code cloud session: master runs in the cloud (cloud skill)
 ```
 
-Installs to `~/.config/ocgo` and `~/.local/bin` (make sure it is on `PATH`), links `ocgo-verify` and `ocgo-check`, writes the worker's `settings.json` (deny rules, `stop-gate` hook) and installs the `ocgo-worker` skill. Safe to re-run.
+With no flag, a cloud session (`CLAUDE_CODE_REMOTE` set) gets the cloud skill and anything else the local one. Installs to `~/.config/ocgo` and `~/.local/bin` (make sure it is on `PATH`), links `ocgo-verify` and `ocgo-check`, writes the worker's `settings.json` (deny rules, `stop-gate` hook) and installs the `ocgo-worker` skill. Safe to re-run.
 
 ## Key
 
@@ -53,7 +54,8 @@ Put `enabled=0` in the project's `.ocgo/config.sh` (or set `OCGO_ENABLED=0`) to 
 | `ocgo-verify.sh`, `ocgo-check.sh`, `review-scan.sh` | verification and review helpers |
 | `hooks/stop-gate.sh` | blocks `status: done` until verified |
 | `templates/` | `verify.sh` starters |
-| `skill/ocgo-worker/` | Claude Code skill for the master session |
+| `skill/ocgo-worker-local/` | skill for a master running in the desktop app (`--watch`, you approve commands) |
+| `skill/ocgo-worker/` | skill for a master running in a Claude Code cloud session (`--headless`) |
 
 The review log (`~/.local/state/ocgo/reviews.tsv`) records the model used for each run, so you can compare models over time.
 
