@@ -14,7 +14,9 @@
 # Project: the nearest directory with .ocgo/ (walking up from --project or the current directory);
 #   otherwise the git root of the current directory, otherwise the current directory itself.
 # .ocgo/config.sh (optional, bash; $PROJECT is available): repo, model, workdir (repo|project),
-#   worktree (1|0), runs_dir, extra_allowed, extra_denied.
+#   worktree (1|0), enabled (1|0), runs_dir, extra_allowed, extra_denied.
+#   enabled=0 (or OCGO_ENABLED=0) refuses new runs and --resume for the project, so the master does the work itself;
+#   --runs, --review, --verdict, --list-models and --dry-run still work.
 # .ocgo/rules.md  (optional): project-specific rules, merged into the worker's prompt.
 # Precedence: command-line options > OCGO_* environment variables > .ocgo/config.sh > defaults.
 #
@@ -100,10 +102,10 @@ if [ -z "$PROJECT" ]; then PROJECT="$(git -C "$start" rev-parse --show-toplevel 
 slug="$(clean_name "$(basename "$PROJECT")")"
 
 # ---- Config: defaults < .ocgo/config.sh < OCGO_* < command line ----
-repo=""; model="deepseek-v4.1-flash"; workdir="repo"; worktree=1; runs_dir=""; extra_allowed=""; extra_denied=""
+repo=""; model="deepseek-v4.1-flash"; workdir="repo"; worktree=1; enabled=1; runs_dir=""; extra_allowed=""; extra_denied=""
 # shellcheck disable=SC1091
 if [ -f "$PROJECT/.ocgo/config.sh" ]; then . "$PROJECT/.ocgo/config.sh"; fi
-repo="${OCGO_REPO:-$repo}"; model="${OCGO_MODEL:-$model}"
+repo="${OCGO_REPO:-$repo}"; model="${OCGO_MODEL:-$model}"; enabled="${OCGO_ENABLED:-$enabled}"
 if [ -n "$cli_repo" ]; then repo="$cli_repo"; fi
 if [ -n "$cli_model" ]; then model="$cli_model"; fi
 if [ "$no_wt" = 1 ]; then worktree=0; fi
@@ -185,6 +187,9 @@ if [ -n "$verdict_run" ]; then
   exit 0
 fi
 
+if [ "$enabled" = 0 ] && [ "$dry" != 1 ]; then
+  die "Worker is disabled for this project (enabled=0 in .ocgo/config.sh or OCGO_ENABLED=0). Do the task yourself, or run this one call with OCGO_ENABLED=1."
+fi
 [ -n "$task" ] || die "Missing task description (or feedback with --resume). See --help."
 command -v claude >/dev/null || die "The claude command was not found in PATH."
 
