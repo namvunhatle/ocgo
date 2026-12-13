@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ocgo-worker — run a Claude Code "worker" (any OpenCode Go model; default DeepSeek V4.1 Flash) for ANY project.
+# ocgo-worker — run a Claude Code "worker" (any OpenCode Go model; default Muse Ember 1.1) for ANY project.
 # The master (Opus/Sonnet in the app) plans, hands out work and reviews. The worker edits code, tests, commits and reports.
 #
 # Usage:
@@ -105,7 +105,7 @@ if [ -z "$PROJECT" ]; then PROJECT="$(git -C "$start" rev-parse --show-toplevel 
 slug="$(clean_name "$(basename "$PROJECT")")"
 
 # ---- Config: defaults < .ocgo/config.sh < OCGO_* < command line ----
-repo=""; model="deepseek-v4.1-flash"; workdir="repo"; worktree=1; enabled=1; runs_dir=""; extra_allowed=""; extra_denied=""
+repo=""; model="muse-ember-1.1-free"; workdir="repo"; worktree=1; enabled=1; runs_dir=""; extra_allowed=""; extra_denied=""
 # shellcheck disable=SC1091
 if [ -f "$PROJECT/.ocgo/config.sh" ]; then . "$PROJECT/.ocgo/config.sh"; fi
 repo="${OCGO_REPO:-$repo}"; model="${OCGO_MODEL:-$model}"; enabled="${OCGO_ENABLED:-$enabled}"

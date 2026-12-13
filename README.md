@@ -1,6 +1,6 @@
 # ocgo
 
-Run a Claude Code worker on any model available through OpenCode (via OpenCode Go) from any project. A master Claude session plans and reviews; the worker edits code, tests, commits and reports. The default model is DeepSeek V4.1 Flash, but the model is a setting, not a limit.
+Run a Claude Code worker on any model available through OpenCode (via OpenCode Go) from any project. A master Claude session plans and reviews; the worker edits code, tests, commits and reports. The default model is Muse Ember 1.1 (`muse-ember-1.1-free`), but the model is a setting, not a limit.
 
 ## Install
 
@@ -27,7 +27,7 @@ ocgo-worker --model glm-5.3 "task"     # run this job on another model
 ocgo-worker --help
 ```
 
-Defaults: model `deepseek-v4.1-flash`, endpoint `https://opencode.ai/inference/go/anthropic` (override with `OCGO_MODEL`, `OCGO_BASE_URL`). Per-project settings go in that project's `.ocgo/config.sh`.
+Defaults: model `muse-ember-1.1-free`, endpoint `https://opencode.ai/inference/go/anthropic` (override with `OCGO_MODEL`, `OCGO_BASE_URL`). Per-project settings go in that project's `.ocgo/config.sh`.
 
 ## Choosing a model
 
@@ -36,12 +36,12 @@ Any model ID printed by `ocgo-worker --list-models` can be used. The worker pass
 1. `--model ID` on the command line
 2. `OCGO_MODEL` environment variable
 3. `model=` in the project's `.ocgo/config.sh`
-4. the default, `deepseek-v4.1-flash`
+4. the default, `muse-ember-1.1-free`
 
 Notes:
 
 - Models differ in how well they follow a brief. A stronger model helps with a job that needs more judgment; a cheaper one suits mechanical jobs. See the skill for when to delegate at all.
-- Only `deepseek-v4.1-flash` has been used in practice so far. Other models should work but are not tested here, and some may not support every tool-use feature Claude Code relies on. If one misbehaves, try another before changing the brief.
+- The 21 reviewed runs so far all used `deepseek-v4.1-flash` (18 passed). `muse-ember-1.1-free`, the default since this change, has only had a smoke test, so watch its first real jobs. Other models should work but are not tested here, and some may not support every tool-use feature Claude Code relies on. If one misbehaves, try another before changing the brief.
 - The verification step (`ocgo-verify`) does not depend on the model, so the same checks apply whichever model does the work.
 
 ## Turning the worker off for a project
