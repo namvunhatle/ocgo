@@ -1,6 +1,6 @@
 # ocgo
 
-Run a Claude Code worker on DeepSeek (via OpenCode Go) from any project. A master Claude session plans and reviews; the worker edits code, tests, commits and reports.
+Run a Claude Code worker on any model available through OpenCode (via OpenCode Go) from any project. A master Claude session plans and reviews; the worker edits code, tests, commits and reports. The default model is DeepSeek V4.1 Flash, but the model is a setting, not a limit.
 
 ## Install
 
@@ -19,11 +19,27 @@ Set `OCGO_KEY` (for cloud, an environment variable or secret), or write it to `~
 ```bash
 ocgo-worker "task or brief"             # local: --watch TUI, you approve commands
 ocgo-worker --headless "task or brief"  # cloud / no TUI
-ocgo-worker --list-models
+ocgo-worker --list-models              # every model your OpenCode Go plan offers
+ocgo-worker --model glm-5.3 "task"     # run this job on another model
 ocgo-worker --help
 ```
 
 Defaults: model `deepseek-v4.1-flash`, endpoint `https://opencode.ai/inference/go/anthropic` (override with `OCGO_MODEL`, `OCGO_BASE_URL`). Per-project settings go in that project's `.ocgo/config.sh`.
+
+## Choosing a model
+
+Any model ID printed by `ocgo-worker --list-models` can be used. The worker passes the ID to the OpenCode Go endpoint as is. Precedence, highest first:
+
+1. `--model ID` on the command line
+2. `OCGO_MODEL` environment variable
+3. `model=` in the project's `.ocgo/config.sh`
+4. the default, `deepseek-v4.1-flash`
+
+Notes:
+
+- Models differ in how well they follow a brief. A stronger model helps with a job that needs more judgment; a cheaper one suits mechanical jobs. See the skill for when to delegate at all.
+- Only `deepseek-v4.1-flash` has been used in practice so far. Other models should work but are not tested here, and some may not support every tool-use feature Claude Code relies on. If one misbehaves, try another before changing the brief.
+- The verification step (`ocgo-verify`) does not depend on the model, so the same checks apply whichever model does the work.
 
 ## Layout
 
@@ -34,5 +50,7 @@ Defaults: model `deepseek-v4.1-flash`, endpoint `https://opencode.ai/inference/g
 | `hooks/stop-gate.sh` | blocks `status: done` until verified |
 | `templates/` | `verify.sh` starters |
 | `skill/ocgo-worker/` | Claude Code skill for the master session |
+
+The review log (`~/.local/state/ocgo/reviews.tsv`) records the model used for each run, so you can compare models over time.
 
 Result files use the headings `## Status`, `## Evidence`, `## Checks`.
